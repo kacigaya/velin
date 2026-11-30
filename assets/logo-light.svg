@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <title>Velin light-mode logo</title>
+  <defs>
+    <clipPath id="envelope">
+      <rect x="21" y="31" width="66" height="46" rx="8" />
+    </clipPath>
+  </defs>
+  <circle cx="54" cy="54" r="54" fill="#D9E2FF" />
+  <rect x="21" y="31" width="66" height="46" rx="8" fill="#465D91" />
+  <g clip-path="url(#envelope)">
+    <path d="M21,77 L54,51 L87,77 Z" fill="#2E4578" />
+    <path d="M20,31 L54,31 L54,62.5 C52.2,62.5 50.8,61.8 49.6,60.6 L20,31 Z" fill="#FFFFFF" />
+    <path d="M88,31 L53.7,31 L53.7,62.5 C55.6,62.5 57.1,61.8 58.4,60.6 L88,31 Z" fill="#AFC6FF" />
+  </g>
+</svg>
