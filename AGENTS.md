@@ -38,14 +38,22 @@ The header images, buttons, badges, feature cards, and section headings of `READ
 uv run tools/readme-art.py
 ```
 
-- The palette is copied from `lightScheme` and `darkScheme` in `Color.kt`. Copy it again when that file changes. The banner uses the seed color `#3D5A98`.
+- The palette is copied from `lightScheme` and `darkScheme` in `Color.kt`. Copy it again when that file changes. The banner uses the launcher tile color `#2E4578` from `velin_brand.xml`.
 - The features are in `FEATURES` of the script. Keep them in step with the features block of `site/app/config.ts`.
 - A text that does not fit its box stops the script. Shorten the text or change the layout.
-- `assets/demo.gif` (720x, 12 fps) comes from `assets/demo.mp4`. Make it again when the source changes:
+- `assets/demo.gif` (720x406, 10 fps, 96 colors, 20 px corners) comes from `assets/demo.mp4`. The corners are transparent, so they show the page background in light and dark. Make it again when the source changes:
 
   ```sh
-  ffmpeg -i assets/demo.mp4 -vf "fps=12,scale=720:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" -loop 0 assets/demo.gif
+  ffmpeg -i assets/demo.mp4 -filter_complex "\
+  [0:v]fps=10,scale=720:-2:flags=lanczos,format=rgba,\
+  geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-clip(X,20,W-1-20),Y-clip(Y,20,H-1-20)),20),255,0)',\
+  split[s0][s1];\
+  [s0]palettegen=max_colors=96:stats_mode=diff:reserve_transparent=1[p];\
+  [s1][p]paletteuse=dither=none:diff_mode=rectangle:alpha_threshold=128" \
+    -loop 0 assets/demo.gif
   ```
+
+  A reserved transparent index stops the encoder from reusing pixels between frames, so the file grows. Dithering at 192 colors makes it about 15 MB. `dither=none` at 96 colors gives about 6.3 MB. The `20` is the corner radius.
 
 ## Typography
 
