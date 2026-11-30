@@ -30,6 +30,23 @@ The output is in `site/out/`. The base path on GitHub Pages is `/velin`. The URL
 
 Deploy: `.github/workflows/pages.yml` runs on a push to `main` that changes `site/**`, `assets/logo.svg`, or the workflow file. It also runs when the `Release` workflow succeeds, when a release is published, edited, or deleted, and on a manual run. The `Release` trigger is required: `release.yml` publishes with `GITHUB_TOKEN`, and GitHub does not start other workflows from events that `GITHUB_TOKEN` makes. If you rename the `Release` workflow, change `workflows: [Release]` in `pages.yml`. Pages must use the "GitHub Actions" source.
 
+## README
+
+The header images, buttons, badges, feature cards, and section headings of `README.md` are SVGs in `assets/readme/light/` and `assets/readme/dark/`. `tools/readme-art.py` writes them. It shapes the text with the app typeface, so an SVG image needs no font. Run it from the repo root after a change to the texts, the palette, or the font:
+
+```sh
+uv run tools/readme-art.py
+```
+
+- The palette is copied from `lightScheme` and `darkScheme` in `Color.kt`. Copy it again when that file changes. The banner uses the seed color `#3D5A98`.
+- The features are in `FEATURES` of the script. Keep them in step with the features block of `site/app/config.ts`.
+- A text that does not fit its box stops the script. Shorten the text or change the layout.
+- `assets/demo.gif` (720x, 12 fps) comes from `assets/demo.mp4`. Make it again when the source changes:
+
+  ```sh
+  ffmpeg -i assets/demo.mp4 -vf "fps=12,scale=720:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" -loop 0 assets/demo.gif
+  ```
+
 ## Typography
 
 The app font is Google Sans Flex. It is bundled unmodified in `core/designsystem/src/main/res/font/google_sans_flex.ttf`, under the SIL Open Font License 1.1. `VelinTheme` sets it for the whole Material type scale, with the roundness axis (`ROND`) at 100. Keep `licenses/GoogleSansFlex-OFL.txt` with the font. The website uses `site/app/fonts/google-sans-flex.woff2`, under the same license.

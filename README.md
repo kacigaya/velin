@@ -1,195 +1,144 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="Velin logo" width="140">
-</p>
+<!-- tools/readme-art.py makes the images in assets/readme/light/ and assets/readme/dark/. Run it after a change to their texts. -->
 
-<h1 align="center">Velin</h1>
+<div align="center">
 
-<p align="center">
-  <strong>Native Android mail client for Tuta.</strong><br>
-  <em>Built with Kotlin, Jetpack Compose, and Material 3 Expressive.</em>
-</p>
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="assets/readme/dark/banner-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/banner.svg"><source media="(max-width: 640px)" srcset="assets/readme/light/banner-m.svg"><img src="assets/readme/light/banner.svg" alt="Velin: a native Android mail client for Tuta. End-to-end encrypted." width="100%"></picture>
 
-<p align="center">
-  <a href="https://developer.android.com"><img alt="Android API 37" src="https://shieldcn.dev/badge/Android-API_37-34a853.svg?variant=secondary&amp;logo=android"></a>
-  <a href="https://kotlinlang.org"><img alt="Kotlin 2.4" src="https://shieldcn.dev/badge/Kotlin-2.4-7f52ff.svg?variant=secondary&amp;logo=kotlin"></a>
-  <a href="https://developer.android.com/jetpack/compose"><img alt="Jetpack Compose" src="https://shieldcn.dev/badge/Compose-Material_3-4285f4.svg?variant=secondary&amp;logo=jetpackcompose"></a>
-  <a href="https://www.rust-lang.org"><img alt="Rust SDK" src="https://shieldcn.dev/badge/Rust-SDK-dea584.svg?variant=secondary&amp;logo=rust&amp;logoColor=171717"></a>
-  <a href="https://github.com/kacigaya/velin/blob/main/LICENSE"><img alt="GPL-3.0 License" src="https://shieldcn.dev/github/license/kacigaya/velin.svg?variant=secondary"></a>
-</p>
+<a href="https://github.com/kacigaya/velin/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-download.svg"><img src="assets/readme/light/btn-download.svg" alt="Download APK"></picture></a>
+<a href="https://kacigaya.github.io/velin/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-website.svg"><img src="assets/readme/light/btn-website.svg" alt="Website"></picture></a>
+<a href="docs/ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-roadmap.svg"><img src="assets/readme/light/btn-roadmap.svg" alt="Roadmap"></picture></a>
 
-Velin is an independent, open-source Android mail client for [Tuta](https://tuta.com).
-It uses a native Android interface with gesture navigation, adaptive layouts for tablets and foldables, and Material 3 Expressive theming. Its cryptographic core uses the upstream Rust SDK, compiled as native machine code.
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-analytics.svg"><img src="assets/readme/light/badge-analytics.svg" alt="No analytics"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-e2ee.svg"><img src="assets/readme/light/badge-e2ee.svg" alt="End-to-end encryption"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-m3e.svg"><img src="assets/readme/light/badge-m3e.svg" alt="Material 3 Expressive"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-gpl.svg"><img src="assets/readme/light/badge-gpl.svg" alt="GPL-3.0-or-later"></picture>
+
+</div>
+
+<div align="center">
+<a href="assets/demo.mp4"><img src="assets/demo.gif" alt="Velin demo: the inbox, a mail with remote images blocked, the composer, and two panes on a tablet" width="720"></a>
+</div>
+
+<h2 id="features"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-features.svg"><img src="assets/readme/light/h-features.svg" alt="Features"></picture></h2>
+
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="assets/readme/dark/features-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/features.svg"><source media="(max-width: 640px)" srcset="assets/readme/light/features-m.svg"><img src="assets/readme/light/features.svg" alt="Features: Tuta encryption, safe HTML mail, sorting, writing and replying, offline mail, and layouts for any screen" width="100%"></picture>
+
+<details>
+<summary><b>All features</b></summary>
+
+- Sign in with your Tuta address and password. Codes from an authenticator app work for accounts with two-factor authentication.
+- Velin stays signed in. It keeps the session keys in the Android Keystore, encrypted with AES-GCM.
+- Folders, labels, and unread counters. Mail stays in date order, and unread mail stands out.
+- Read mail: decrypted bodies, inline images, and the attachment list. Save an attachment to the device.
+- Remote images and tracking pixels stay blocked until you allow them for that mail.
+- Mark mail as read or unread. Archive, move, delete, and label it. Undo a move. Empty the trash.
+- Report spam and phishing mail. Velin asks before it sends each report.
+- Reply, reply all, and forward. The original mail then shows as answered.
+- Write drafts. Velin saves a draft again after each change.
+- Send confidential mail to other Tuta users. Check a recipient key by hand, and reject a key fingerprint.
+- Attach files to a mail, and forward a mail with its original files.
+- Saved mail stays on the device, encrypted with an Android Keystore key. Velin brings it up to date after a reconnect.
+- Light and dark themes, with Material You colors on Android 12 and later.
+- Layouts for phones, tablets, and foldables. Large screens show the mailbox and the mail side by side.
+
+</details>
+
+Velin is alpha software. It has no new-mail notification yet, and it cannot send to addresses outside Tuta. See the [roadmap](docs/ROADMAP.md) for what works now and what comes next.
 
 > [!NOTE]
-> Velin is an independent open-source project and is not affiliated with, endorsed by, or connected to Tuta GmbH.
+> Velin is an independent open-source project. It is not affiliated with, endorsed by, or connected to Tuta GmbH.
 
-## Screenshots
+<h2 id="install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-install.svg"><img src="assets/readme/light/h-install.svg" alt="Install"></picture></h2>
 
-### Phone
+Download the APK from the [newest release](https://github.com/kacigaya/velin/releases). The file is named `velin-<tag>.apk`. It has native code for arm64 phones and tablets, and for x86_64 emulators, and it needs Android 8.0 or later.
 
-| Mailbox | Conversation | Composer |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/mailbox_light.png" alt="Velin mailbox list in light theme" width="240"> | <img src="docs/screenshots/conversation_light.png" alt="Velin conversation reader in light theme" width="240"> | <img src="docs/screenshots/composer_light.png" alt="Velin composer in light theme" width="240"> |
-| <img src="docs/screenshots/mailbox_dark.png" alt="Velin mailbox list in dark theme" width="240"> | <img src="docs/screenshots/conversation_dark.png" alt="Velin conversation reader in dark theme" width="240"> | <img src="docs/screenshots/composer_dark.png" alt="Velin composer in dark theme" width="240"> |
+1. Open the file. Allow installs from your browser or file manager if Android asks.
+2. Open Velin, and sign in with your Tuta address and password.
+3. Enter the code from your authenticator app if your account uses two-factor authentication.
 
-### Tablet & Foldable
+To check a download, compare it with `SHA256SUMS` of the release, or run `apksigner verify --print-certs` on the APK and compare the certificate.
 
-<p align="center">
-  <img src="docs/screenshots/shell_tablet.png" alt="Velin adaptive list-detail layout on tablet" width="720">
-</p>
+<h2 id="build"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-build.svg"><img src="assets/readme/light/h-build.svg" alt="Build from source"></picture></h2>
 
-### Folders & Settings
+Requirements: JDK 21 and the Android SDK (compile SDK 37). Point `sdk.dir` in `local.properties` at your SDK.
 
-| Folders | Settings |
-| :---: | :---: |
-| <img src="docs/screenshots/folders_dark.png" alt="Account-first folder drawer without an app-name header" width="240"> | <img src="docs/screenshots/settings_dark.png" alt="Grouped interface settings and account details" width="240"> |
-
-The mailbox uses tonal unread groups and two-line subjects. Mail stays in date order.
-The search bar has no profile button. Account details stay in the folder drawer.
-Settings links open Android display and accessibility controls. Remote images remain blocked by default.
-
-The approved [UI mock](docs/mockups/material-3-review.html) is a design reference.
-Its filter control is not implemented. Settings uses system controls instead of separate app preferences.
-
-## Features
-
-- **Native interface:** Uses `MaterialExpressiveTheme` and expressive motion tokens. Supports Android 12+ dynamic color (Material You), with high, medium, and standard contrast palettes from M3 tokens.
-- **Adaptive layouts:** Responsive single-pane navigation on phones and dual-pane list-detail layouts on foldables and tablets using `androidx.compose.material3.adaptive` and Navigation 3.
-- **Native cryptographic core:** Pinned upstream Rust SDK compiled to native shared libraries (`arm64-v8a` and `x86_64`) with UniFFI Kotlin bindings for entity cryptography and key derivation.
-- **Tuta end-to-end encryption:** Unaltered cryptographic model. Argon2id and bcrypt KDF, TOTP/2FA support, and session keys protected by Android Keystore (AES-GCM).
-- **Privacy-first HTML email rendering:** Strict HTML sanitization powered by jsoup. Strips executable scripts, dangerous tags, and external CSS. Remote tracking pixels and external images are blocked by default until explicit per-view consent.
-- **Offline-ready architecture:** Saved mail is encrypted with a Keystore key. Event replay keeps it current after a reconnect.
-- **No tracking:** No analytics, crash telemetry, or third-party network pings.
-
-## Status
-
-The project is under active development across sequential milestones. See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed progress and parity tracking.
-
-| Milestone | Scope | Status |
-|---|---|---|
-| **M0** | Project scaffold, M3 Expressive theme, stateless screens, Roborazzi screenshot tests | **Done** |
-| **M1** | Native Rust SDK AAR build (`arm64-v8a`, `x86_64`), `:core:sdk` adapter, REST transport | **Done** |
-| **M2** | Authentication: Argon2id/bcrypt KDF, session lifecycle, Keystore credential storage, TOTP | **Done** (live check pending) |
-| **M3** | Read path: mailbox folders, message list paging, decryption pipeline, HTML sanitizer, inline images | **Done** |
-| **M4** | Sync & offline: WebSocket event bus, encrypted local store, durable sync cursors | **Done** |
-| **M5** | Mail actions: read state, archive, move, trash, labels, spam reporting | **Done** (spam and phishing reports not sent live) |
-| **M6** | Compose & send: drafts, attachment encryption/upload, internal confidential and external mail | **In progress** (drafts, confidential send to Tuta, reply and forward done) |
-| **M7** | Background sync: SSE push notifications, quick actions, background lifecycle | Planned |
-
-## Architecture
-
-Velin combines the upstream Rust core with a native Android interface:
-
-```
-┌────────────────────────────────────────────────────────┐
-│                      :feature:mail                     │
-│    (Screens, ViewModels, Compose Adaptive, Gestures)   │
-└───────────────────────────┬────────────────────────────┘
-                            │ depends on
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                      :core:domain                      │
-│           (Domain models, Repository contracts)        │
-└───────────────────────────▲────────────────────────────┘
-                            │ implemented by
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                       :core:data                       │
-│    (Offline reconciliation, Mail pipeline, Decryption) │
-└──────┬────────────────────┬────────────────────┬───────┘
-       │                    │                    │
-       ▼                    ▼                    ▼
-┌──────────────┐    ┌───────────────┐    ┌──────────────┐
-│  :core:html  │    │   :core:sdk   │    │:core:database│
-│  (Sanitizer) │    │  (Rust AAR)   │    │  (SQLCipher) │
-└──────────────┘    └───────────────┘    └──────────────┘
+```sh
+git clone https://github.com/kacigaya/velin.git
+cd velin
+./gradlew :app:assembleDebug
+./gradlew testDebugUnitTest :core:domain:test :core:html:test
 ```
 
-- **Rust SDK (`:core:sdk`):** Upstream Rust client core compiled as an AAR. Handles cryptography, entity hashing, and key derivation.
-- **Kotlin UI & Data (`:feature:*`, `:core:data`):** Implements presentation, state management, offline database, and network transport without any WebView dependency.
-- **Strict module isolation:** `feature → domain ← data → (sdk, network, database)`. UI modules never touch raw Tuta entities or crypto primitives directly.
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Module Layout
+<details>
+<summary><b>Technical specifications</b></summary>
+
+- **Core platform**: Kotlin 2.4.21, AGP 9.5.1, Gradle 9.9.0, JDK 21. Compile SDK 37, target SDK 36, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
+- **UI & design**: Jetpack Compose with `MaterialExpressiveTheme`, Navigation 3, and adaptive list-detail layouts from `androidx.compose.material3.adaptive`. Dynamic color on Android 12 and later, and a tonal palette from seed `#3D5A98` below that. Google Sans Flex ships with the app, with the roundness axis set to 100.
+- **Cryptography**: the Tuta Rust SDK, pinned to a published Tuta release, built as an AAR with UniFFI Kotlin bindings. It does the entity cryptography and the key derivation. Session credentials go to the Android Keystore.
+- **Networking**: OkHttp against `https://app.tuta.com`, with the client version headers the server requires. A WebSocket event bus carries change events for sync.
+- **Storage**: an encrypted offline store keyed by the Android Keystore. Velin replays missed events after a reconnect.
+- **HTML mail**: jsoup in `:core:html`. It drops scripts, unsafe tags, and external CSS, and blocks remote images until you allow them.
+- **No framework glue**: modules are wired by hand from `:app`. No DI framework, no analytics SDK, no crash reporter.
+
+</details>
+
+<details>
+<summary><b>Project structure, CI, and release</b></summary>
 
 | Module | Responsibility |
 |---|---|
-| [`:app`](app/) | Application entry point, splash screen, adaptive navigation shell, DI assembly |
-| [`:core:designsystem`](core/designsystem/) | Material 3 Expressive theme, dynamic color palettes, typography, shared icons |
-| [`:core:domain`](core/domain/) | Pure Kotlin domain models, repository interfaces, and use cases |
-| [`:core:data`](core/data/) | Mail repositories, offline caching, decryption pipeline, image consent store |
-| [`:core:sdk`](core/sdk/) | Pinned Rust SDK AAR, UniFFI binding extensions, typed Kotlin adapters |
-| [`:core:html`](core/html/) | Email HTML sanitizer (jsoup), safe style preservation, CID image rewriting |
-| [`:core:network`](core/network/) | HTTP engine, required headers (`cv`/`v`), session interceptors, SSE connection |
-| [`:feature:auth`](feature/auth/) | Sign-in screen, two-factor authentication (TOTP), saved account selection |
-| [`:feature:mail`](feature/mail/) | Mailbox list, folder drawer, conversation view, plain-text composer |
-| `:core:database` *(planned)* | SQLCipher store with a search index (M8) |
-| `:core:notifications` *(planned)* | SSE notification listener, background worker, system notification channels |
+| [`app/`](app/) | Entry point, splash screen, navigation shell, wiring |
+| [`core/designsystem/`](core/designsystem/) | Material 3 Expressive theme, color schemes, typography, icons |
+| [`core/domain/`](core/domain/) | Domain models, repository contracts, use cases |
+| [`core/data/`](core/data/) | Repositories, offline store, decryption pipeline, image consent |
+| [`core/sdk/`](core/sdk/) | Pinned Rust SDK AAR and typed Kotlin adapters |
+| [`core/network/`](core/network/) | HTTP transport, session headers, WebSocket event bus |
+| [`core/html/`](core/html/) | Mail HTML sanitizer |
+| [`feature/auth/`](feature/auth/) | Sign-in, two-factor codes, saved accounts |
+| [`feature/mail/`](feature/mail/) | Mailbox, folder drawer, conversation, composer |
 
-## Develop
+`feature` depends on `core:domain`. `core:data` implements it, and reaches `core:sdk`, `core:network`, and `core:html`. A UI module never touches a raw Tuta entity or a crypto primitive.
 
-### Prerequisites
+- CI: [ci.yml](.github/workflows/ci.yml) runs the tests and the debug build on each push to `main` and on each pull request. It keeps `velin-debug-apk` for 14 days. That APK is debug-signed, so a later build can need a reinstall.
+- Release: a `vX.Y.Z` tag must match `versionName` in [app/build.gradle.kts](app/build.gradle.kts). [release.yml](.github/workflows/release.yml) builds the signed APK from the `VELIN_KEYSTORE_BASE64`, `VELIN_KEYSTORE_PASSWORD`, `VELIN_KEY_ALIAS`, and `VELIN_KEY_PASSWORD` secrets. It verifies the signature, then publishes `velin-vX.Y.Z.apk` and `SHA256SUMS`. Notes come from `docs/releases/<tag>.md`. A tag with a hyphen becomes a pre-release. See [RELEASING.md](docs/RELEASING.md).
+- Native SDK: [tools/backend/build-sdk.sh](tools/backend/build-sdk.sh) builds the Rust AAR from the pinned commit. See [NATIVE-BUILD.md](docs/backend/NATIVE-BUILD.md).
+- Website: `site/` is a static Next.js export that links the newest release. [pages.yml](.github/workflows/pages.yml) deploys it to GitHub Pages.
+- Docs: [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [device testing](docs/DEVICE-TESTING.md), [backend research](docs/research/backend-feasibility.md).
 
-- **JDK 21**
-- **Android SDK Platform 37** (build-tools 35.0.0 or newer)
-- **Rust toolchain & Android NDK** (only required if rebuilding native SDK libraries)
+</details>
 
-### Build & Run
+<h2 id="privacy"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-privacy.svg"><img src="assets/readme/light/h-privacy.svg" alt="Privacy"></picture></h2>
 
-1. Configure your Android SDK location in `local.properties`:
+Velin sends requests to one service only: your Tuta account server. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
 
-```properties
-sdk.dir=/path/to/android-sdk
-```
+- Your mail, folders, labels, drafts, and settings stay on your device and on your Tuta account server. Nothing goes anywhere else.
+- Saved mail sits in an encrypted store. The key is in the Android Keystore and does not leave the device.
+- Remote images and tracking pixels stay blocked until you allow them for one mail.
+- Velin keeps no copy of your password. It stores the session credentials it gets back, encrypted with a Keystore key.
+- Spam and phishing reports go out only after you confirm them, and Velin says what each report sends.
 
-2. Build the debug APK:
+| Service | Use | Data sent |
+|---|---|---|
+| [Tuta](https://app.tuta.com) (`app.tuta.com`) | Sign-in, mail, attachments, and live updates | Your address, the encrypted session and mail requests, and the IDs of the mail you open. Mail bodies and attachments travel encrypted as Tuta defines. |
 
-```bash
-./gradlew :app:assembleDebug
-```
+<h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 
-3. Run unit and domain tests:
+- **Is Velin free?** Yes. Open source under GNU GPL v3.0, with no ads, no analytics, and no account of its own.
+- **Is it a Tuta product?** No. Velin is an independent client. Tuta GmbH does not endorse it or support it.
+- **Do I need a Tuta account?** Yes. Velin signs in to your Tuta account and uses the same encryption.
+- **Does it need Google Play services?** No. Dynamic color and the Keystore come from Android itself.
+- **Can I send to addresses outside Tuta?** Not yet. Confidential mail to other Tuta users works.
+- **Why is there no new-mail notification?** That work is milestone M7. Until then, mail updates when you open the app or return to it.
+- **Which devices does the APK run on?** 64-bit ARM phones and tablets, and x86_64 emulators. There is no 32-bit build.
+- **How do I verify a download?** Compare the APK with `SHA256SUMS` of the release, or run `apksigner verify --print-certs`.
+- **Where do I report a bug?** Open an issue on [GitHub](https://github.com/kacigaya/velin/issues). Do not paste real mail content or account details.
 
-```bash
-./gradlew testDebugUnitTest
-```
+<h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>
 
-4. Verify or record screenshot tests using Roborazzi:
+The cryptography and the protocol models come from the [Tuta client](https://github.com/tutao/tutanota), built as the Rust SDK. Velin uses it unmodified and pins it to a published release.
 
-```bash
-# Verify existing screenshots against test renders
-./gradlew testDebugUnitTest -Proborazzi.test=true
+Velin is licensed under the **GNU General Public License, version 3.0** ([LICENSE](LICENSE)). The app and the website bundle the Google Sans Flex typeface, unmodified, under the [SIL Open Font License 1.1](licenses/GoogleSansFlex-OFL.txt). The icons are Material Symbols, under the Apache License 2.0. The mail sanitizer is [jsoup](https://jsoup.org/), under the MIT License.
 
-# Record new baseline screenshots
-./gradlew testDebugUnitTest -Proborazzi.record=true
-```
-
-Baseline screenshots are stored under `*/build/outputs/roborazzi/`.
-
-### Rebuilding the Native SDK
-
-The Rust core is compiled from a pinned commit using `tools/backend/build-sdk.sh`. Host `clang` and `lld` cross-compile the SDK against NDK sysroots for `arm64-v8a` and `x86_64`:
-
-```bash
-./tools/backend/build-sdk.sh
-```
-
-See [docs/backend/NATIVE-BUILD.md](docs/backend/NATIVE-BUILD.md) for toolchain dependencies, UniFFI binding generation, and advisory tracking.
-
-## Documentation
-
-- [Architecture Guide](docs/ARCHITECTURE.md) — Module boundaries, layer dependency rules, and UI state handling.
-- [Project Roadmap](docs/ROADMAP.md) — Milestone checklists, parity tracker, and open risks.
-- [Native Build Guide](docs/backend/NATIVE-BUILD.md) — Compiling the Rust SDK AAR and binding generation.
-- [Backend Feasibility Study](docs/research/backend-feasibility.md) — Upstream protocol analysis, encryption scheme, and entity hierarchy.
-
-## Website
-
-The download page is at [kacigaya.github.io/velin](https://kacigaya.github.io/velin/). It links to the APK of the newest release. Its source is in [`site/`](site/). GitHub Actions deploys it on each release and on each push to `main` that changes the site.
-
-## License
-
-Velin is licensed under the [GNU General Public License v3.0](LICENSE).
-
-The app and the website bundle the Google Sans Flex typeface. It has its own license, the [SIL Open Font License 1.1](licenses/GoogleSansFlex-OFL.txt).
-
-Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.
+The README images come from [tools/readme-art.py](tools/readme-art.py). They use the colors of the app and the outlines of its typeface.
