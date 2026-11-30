@@ -28,7 +28,7 @@ OUT = Path("assets/readme")
 
 THEMES = {
     "light": {
-        "banner": "#3D5A98",
+        "banner": "#2E4578",
         "primary": "#465D91", "on_primary": "#FFFFFF",
         "primary_container": "#D9E2FF", "on_primary_container": "#2E4578",
         "secondary_container": "#DCE2F9", "on_secondary_container": "#404659",
@@ -36,7 +36,7 @@ THEMES = {
         "on_surface": "#1A1B20", "on_surface_variant": "#44464F", "outline_variant": "#C5C6D0",
     },
     "dark": {
-        "banner": "#3D5A98",
+        "banner": "#2E4578",
         "primary": "#AFC6FF", "on_primary": "#142F60",
         "primary_container": "#2E4578", "on_primary_container": "#D9E2FF",
         "secondary_container": "#404659", "on_secondary_container": "#DCE2F9",
@@ -190,13 +190,17 @@ def icon(name: str, x: float, y: float, size: float, fill: str) -> str:
 
 
 def logo(x: float, y: float, size: float) -> str:
+    body = ("M29,31 L79,31 A8,8 0 0 1 87,39 L87,69 A8,8 0 0 1 79,77 L29,77 "
+            "A8,8 0 0 1 21,69 L21,39 A8,8 0 0 1 29,31 Z")
     s = size / 108
-    mark = ('<circle cx="54" cy="54" r="54" fill="#D9E2FF"/>'
-            '<rect x="21" y="31" width="66" height="46" rx="8" fill="#465D91"/>'
-            '<path d="M21,77 L54,51 L87,77 Z" fill="#2E4578"/>'
-            '<path d="M20,31 L54,31 L54,62.5 C52.2,62.5 50.8,61.8 49.6,60.6 L20,31 Z" fill="#FFFFFF"/>'
-            '<path d="M88,31 L53.7,31 L53.7,62.5 C55.6,62.5 57.1,61.8 58.4,60.6 L88,31 Z" fill="#AFC6FF"/>')
-    return f'<g transform="translate({num(x)} {num(y)}) scale({s:.5f})">{mark}</g>'
+    return (f'<g transform="translate({num(x)} {num(y)}) scale({s:.5f})">'
+            f'<defs><clipPath id="velin-envelope"><path d="{body}"/></clipPath></defs>'
+            f'<path d="{body}" fill="#D9E2FF"/>'
+            '<g clip-path="url(#velin-envelope)">'
+            '<path d="M21,77 L54,51 M87,77 L54,51" stroke="#AFC6FF" stroke-width="2.5" stroke-linecap="round"/>'
+            '<path d="M20,31 L54,31 L54,62.5 C52.2,62.5 50.8,61.8 49.6,60.6 L20,31 Z" fill="#5A72A8"/>'
+            '<path d="M88,31 L53.7,31 L53.7,62.5 C55.6,62.5 57.1,61.8 58.4,60.6 L88,31 Z" fill="#465D91"/>'
+            '</g></g>')
 
 
 def svg(w: float, h: float, label: str, body: str) -> str:
