@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import { site, type Part } from "./config";
 import { Demo } from "./demo";
-import { latestDownloads, type Apk } from "./release";
+import { DownloadCard } from "./download";
+import { Reveal } from "./reveal";
+import { latestDownloads } from "./release";
 
 const base = process.env.BASE_PATH;
 const repoUrl = `https://github.com/${site.repo}`;
@@ -23,100 +26,89 @@ function Text({ parts }: { parts: Part[] }) {
   );
 }
 
-const ABI_LABELS: Record<string, string> = {
-  "arm64-v8a": "Most phones and tablets",
-  "armeabi-v7a": "Older 32-bit phones",
-  x86_64: "Emulators and some Chromebooks",
-  x86: "Older emulators",
-};
+const iconProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
 
-function Size({ bytes }: { bytes: number }) {
-  return (
-    <span className="amount">
-      <b>{(bytes / 1e6).toFixed(1)}</b> MB
-    </span>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor">
-      <path d="M480-337q-8 0-15-2.5t-13-8.5L308-492q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T365-549l75 75v-286q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v286l75-75q12-12 28.5-11.5T652-548q11 12 11.5 28T652-492L508-348q-6 6-13 8.5t-15 2.5ZM240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Z" />
+const ICONS: Record<string, ReactNode> = {
+  lock: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <rect x="5" y="11" width="14" height="9" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      <path d="M12 14.5v2" />
     </svg>
-  );
-}
-
-function AbiRow({ apk }: { apk: Apk }) {
-  return (
-    <li>
-      <a href={apk.url}>{apk.abi}</a>
-      <span>{ABI_LABELS[apk.abi] ?? ""}</span>
-      <Size bytes={apk.size} />
-    </li>
-  );
-}
+  ),
+  shield: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <path d="M12 3.5 19 6v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6Z" />
+      <path d="m9.5 11.5 2 2 3.5-3.5" />
+    </svg>
+  ),
+  sort: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <path d="M7 4v13" />
+      <path d="m4 14 3 3 3-3" />
+      <path d="M17 20V7" />
+      <path d="m14 10 3-3 3 3" />
+    </svg>
+  ),
+  pen: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <path d="m4 20 1-4L16.5 4.5a2.12 2.12 0 0 1 3 3L8 19Z" />
+      <path d="m14.5 6.5 3 3" />
+    </svg>
+  ),
+  offline: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <rect x="7" y="3" width="10" height="18" rx="2.5" />
+      <path d="M12 8v6" />
+      <path d="m9.5 11.5 2.5 2.5 2.5-2.5" />
+    </svg>
+  ),
+  devices: (
+    <svg {...iconProps} aria-hidden="true" focusable="false">
+      <rect x="2.5" y="5" width="13" height="9.5" rx="2" />
+      <rect x="15" y="9.5" width="6.5" height="9.5" rx="1.8" />
+      <path d="M6 18.5h6" />
+    </svg>
+  ),
+};
 
 export default async function Home() {
   const d = await latestDownloads(site.repo);
-  const version = d.tag.replace(/^v/, "");
-  const date = d.publishedAt
-    ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(d.publishedAt))
-    : null;
-
   return (
     <>
-      <header className="bar">
-        <a className="brand" href={`${base}/`}>
-          <img src={`${base}/logo.svg`} alt="" width={40} height={40} />
-          {site.name}
-        </a>
-        <a href={repoUrl}>Source code</a>
+      <div className="amb-layer" aria-hidden="true">
+        <div className="amb a" />
+        <div className="amb b" />
+        <div className="amb c" />
+      </div>
+      <Reveal />
+
+      <header className="top">
+        <div className="bar">
+          <a className="brand" href={`${base}/`}>
+            <img src={`${base}/logo.svg`} alt="" width={40} height={40} />
+            {site.name}
+          </a>
+          <a className="nav-cta" href={repoUrl}>
+            Source code
+          </a>
+        </div>
       </header>
 
       <main>
         <section className={site.demo ? "hero" : "hero hero-solo"} aria-labelledby="title">
-          <div className="hero-text">
+          <div className="hero-text rv">
             <h1 id="title">{site.headline}</h1>
             <p className="lead">{site.lead}</p>
 
-            <div className="download" id="download">
-              <p className="release">
-                <b>
-                  {site.name} {version}
-                </b>
-                <span>
-                  {d.prerelease ? "Prerelease" : "Release"}
-                  {date && <> · {date}</>}
-                </span>
-              </p>
-              <a className="button" href={d.universal.url}>
-                <DownloadIcon />
-                Download APK
-              </a>
-              <p className="meta">
-                <Size bytes={d.universal.size} /> · {site.minAndroid} · Works on all devices
-              </p>
-              {d.universal.url.includes("debug") && (
-                <p className="note">
-                  This build uses a debug signing key. A later version can need a reinstall, which deletes the app
-                  data.
-                </p>
-              )}
-              {d.perAbi.length > 0 && (
-                <details>
-                  <summary>Smaller APK for your CPU type</summary>
-                  <ul className="abis">
-                    {d.perAbi.map((apk) => (
-                      <AbiRow key={apk.abi} apk={apk} />
-                    ))}
-                  </ul>
-                </details>
-              )}
-              <p className="links">
-                <a href={d.notesUrl}>Release notes</a>
-                {d.checksumsUrl && <a href={d.checksumsUrl}>SHA-256 checksums</a>}
-              </p>
-            </div>
+            <DownloadCard initial={d} />
           </div>
 
           {site.demo && (
@@ -131,17 +123,22 @@ export default async function Home() {
         </section>
 
         <section className="features" aria-labelledby="features-title">
-          <h2 id="features-title">{site.features.title}</h2>
-          <dl>
+          <div className="head rv">
+            <h2 id="features-title">{site.features.title}</h2>
+          </div>
+          <dl className="grid">
             {site.features.items.map((f) => (
-              <div key={f.name}>
+              <div key={f.name} className={`card rv pop ${f.accent}`}>
+                <span className="ico" aria-hidden="true">
+                  {ICONS[f.icon]}
+                </span>
                 <dt>{f.name}</dt>
                 <dd>{f.text}</dd>
               </div>
             ))}
           </dl>
           {site.features.aside && (
-            <p className="aside">
+            <p className="aside rv">
               <Text parts={site.features.aside} />
             </p>
           )}
@@ -150,9 +147,11 @@ export default async function Home() {
         {site.privacy && (
           <section className="privacy" aria-labelledby="privacy-title">
             <div className="privacy-inner">
-              <h2 id="privacy-title">{site.privacy.title}</h2>
-              <p>{site.privacy.intro}</p>
-              <div className="table-wrap">
+              <div className="head rv">
+                <h2 id="privacy-title">{site.privacy.title}</h2>
+              </div>
+              <p className="rv">{site.privacy.intro}</p>
+              <div className="table-wrap rv pop">
                 <table>
                   <thead>
                     <tr>
@@ -174,7 +173,7 @@ export default async function Home() {
                   </tbody>
                 </table>
               </div>
-              <p>
+              <p className="rv">
                 <Text parts={site.privacy.outro} />
               </p>
             </div>
@@ -182,15 +181,17 @@ export default async function Home() {
         )}
 
         <section className="install" aria-labelledby="install-title">
-          <h2 id="install-title">Install</h2>
-          <ol>
-            <li>
+          <div className="head rv">
+            <h2 id="install-title">Install</h2>
+          </div>
+          <ol className="steps">
+            <li className="rv pop">
               <span>
                 On your Android device, select <a href="#download">Download APK</a>.
               </span>
             </li>
             {site.install.map((step) => (
-              <li key={step}>
+              <li key={step} className="rv pop">
                 <span>{step}</span>
               </li>
             ))}
@@ -199,21 +200,25 @@ export default async function Home() {
       </main>
 
       <footer>
-        <p>
-          <Text parts={site.footer.license} />
-        </p>
-        <p className="links">
-          {site.footer.links.map((l) => (
-            <a key={l.text} href={resolve(l.href)}>
-              {l.text}
-            </a>
-          ))}
-        </p>
-        {site.footer.credits.map((line, i) => (
-          <p key={i} className="credits">
-            <Text parts={line} />
-          </p>
-        ))}
+        <div className="cols">
+          <div>
+            <p>
+              <Text parts={site.footer.license} />
+            </p>
+            {site.footer.credits.map((line, i) => (
+              <p key={i} className="credits">
+                <Text parts={line} />
+              </p>
+            ))}
+          </div>
+          <ul className="links">
+            {site.footer.links.map((l) => (
+              <li key={l.text}>
+                <a href={resolve(l.href)}>{l.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </footer>
     </>
   );

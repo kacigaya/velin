@@ -12,7 +12,7 @@ export type SiteConfig = {
   minAndroid: string;
   themeColor: { light: string; dark: string };
   demo: { video: string; poster: string; width: number; height: number; caption: string } | null;
-  features: { title: string; items: { name: string; text: string }[]; aside: Part[] | null };
+  features: { title: string; items: { name: string; text: string; icon: string; accent: string }[]; aside: Part[] | null };
   privacy: {
     title: string;
     intro: string;
@@ -46,26 +46,38 @@ export const site: SiteConfig = {
       {
         name: "Tuta encryption",
         text: "Velin keeps the Tuta encryption model without changes. The cryptography comes from the Tuta Rust SDK, compiled to native code. Two-factor sign-in with TOTP works.",
+        icon: "lock",
+        accent: "a1",
       },
       {
         name: "Safe HTML mail",
         text: "Velin removes scripts, unsafe tags, and external CSS. Remote images and tracking pixels stay blocked until you allow them for that mail.",
+        icon: "shield",
+        accent: "a2",
       },
       {
         name: "Sort your mail",
         text: "Mark mail as read or unread. Archive, move, delete, and label it. Mail stays in date order, and unread mail stands out.",
+        icon: "sort",
+        accent: "a3",
       },
       {
         name: "Write and reply",
         text: "Save drafts. Reply, forward, and send confidential mail to other Tuta users. Mail to other providers is not available yet.",
+        icon: "pen",
+        accent: "a2",
       },
       {
         name: "Offline mail",
         text: "Saved mail stays on your device, encrypted with an Android Keystore key. Velin updates it when you connect again.",
+        icon: "offline",
+        accent: "a3",
       },
       {
         name: "Any screen",
         text: "Phones, tablets, and foldables, with a list and a mail pane side by side on large screens. Light and dark themes, with Material You colors on Android 12 and later.",
+        icon: "devices",
+        accent: "a1",
       },
     ],
     aside: [

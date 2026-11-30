@@ -5,7 +5,7 @@
 The download site lives in `site/`. It is a Next.js static export, made from the `android-site` skill template.
 
 - Runtime: Node.js 24 or later. npm with `site/package-lock.json`.
-- Content: `site/app/config.ts`. Colors: `site/app/globals.css`. The 14 `--md-sys-color-*` values are copied from `lightScheme` and `darkScheme` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/Color.kt`. Copy them again when that file changes.
+- Content: `site/app/config.ts`. Colors: `site/app/globals.css`. The `--md-sys-color-*` values are copied from `lightScheme` and `darkScheme` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/Color.kt`. Copy them again when that file changes.
 - Logo: `npm run build` and `npm run dev` copy `assets/logo.svg` to `site/public/logo.svg`.
 - Media: `site/public/demo.mp4` and `site/public/demo-poster.webp` come from `assets/demo.mp4` (1920x1080). Make them again when the source changes:
 
