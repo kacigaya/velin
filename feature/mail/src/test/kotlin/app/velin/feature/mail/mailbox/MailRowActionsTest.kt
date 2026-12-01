@@ -4,6 +4,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import app.velin.core.designsystem.theme.VelinTheme
 import app.velin.feature.mail.screenshot.SampleMail
 import org.junit.Assert.assertEquals
@@ -38,5 +46,28 @@ class MailRowActionsTest {
     @Test
     fun trashActionMovesToTrashElsewhere() {
         assertEquals(listOf("Archive", "Move to trash", "Mark as read"), labels(trashDeletes = false))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp-xhdpi")
+    fun tappingAvatarSelectsMailAndKeepsLabelsInOverflow() {
+        val mail = SampleMail.mails.first()
+        var state by mutableStateOf(MailboxUiState(mails = persistentListOf(mail), loading = false))
+        var label: MailboxEvent.Label? = null
+        compose.setContent {
+            VelinTheme(darkTheme = false, dynamicColor = false) {
+                MailboxScreen(state, onEvent = { event ->
+                    when (event) {
+                        is MailboxEvent.ToggleSelection -> state = state.copy(selectedIds = persistentSetOf(event.mailId))
+                        is MailboxEvent.Label -> label = event
+                        else -> Unit
+                    }
+                })
+            }
+        }
+        compose.onNodeWithContentDescription("Select mail").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Label").performClick()
+        assertEquals(MailboxEvent.Label(setOf(mail.id)), label)
     }
 }

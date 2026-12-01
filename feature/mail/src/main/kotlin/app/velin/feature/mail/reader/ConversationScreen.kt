@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -20,9 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Button
@@ -34,9 +34,12 @@ import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -53,11 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,6 +136,8 @@ fun ConversationScreen(
     loadAttachmentImage: (attachmentId: String) -> InlineImageData? = { null },
     /** Set when the conversation covers the list; beside the list, the list shows messages. */
     snackbarHostState: SnackbarHostState? = null,
+    showActions: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
@@ -139,22 +146,24 @@ fun ConversationScreen(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .nestedScroll(toolbarScrollBehavior),
         snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = {
                     if (showBack) {
-                        IconButton(onClick = { onEvent(ConversationEvent.Back) }) {
+                        IconButton(onClick = { onEvent(ConversationEvent.Back) }, shapes = IconButtonDefaults.shapes()) {
                             Icon(painterResource(VelinIcons.ArrowBack), stringResource(R.string.action_back))
                         }
                     }
                 },
-                actions = { if (state is ConversationUiState.Loaded) ConversationActions(state.conversation, onEvent) },
+                actions = { if (showActions && state is ConversationUiState.Loaded) ConversationActions(state.conversation, onEvent) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when (state) {
                 ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading))
                 ConversationUiState.NotFound -> StatusMessage(
@@ -170,9 +179,9 @@ fun ConversationScreen(
                     title = stringResource(R.string.reader_failed),
                 )
                 is ConversationUiState.Loaded -> {
-                    MessageList(state, onEvent, loadAttachmentImage)
                     val latest = state.conversation.messages.lastOrNull { !it.isDraft }
-                    if (latest != null) {
+                    MessageList(state, onEvent, loadAttachmentImage, showActions, showActions && latest != null)
+                    if (showActions && latest != null) {
                         ReplyToolbar(
                             messageId = latest.id,
                             canReplyAll = latest.to.size + latest.cc.size > 1,
@@ -192,14 +201,14 @@ fun ConversationScreen(
 @Composable
 private fun ConversationActions(conversation: ConversationUi, onEvent: (ConversationEvent) -> Unit) {
     if (conversation.folderKind != FolderKind.Archive) {
-        IconButton(onClick = { onEvent(ConversationEvent.Archive) }) {
+        IconButton(onClick = { onEvent(ConversationEvent.Archive) }, shapes = IconButtonDefaults.shapes()) {
             Icon(painterResource(VelinIcons.Archive), stringResource(R.string.action_archive))
         }
     }
-    IconButton(onClick = { onEvent(ConversationEvent.Trash) }) {
+    IconButton(onClick = { onEvent(ConversationEvent.Trash) }, shapes = IconButtonDefaults.shapes()) {
         Icon(painterResource(VelinIcons.Delete), stringResource(R.string.action_trash))
     }
-    IconButton(onClick = { onEvent(ConversationEvent.MarkUnread) }) {
+    IconButton(onClick = { onEvent(ConversationEvent.MarkUnread) }, shapes = IconButtonDefaults.shapes()) {
         Icon(painterResource(VelinIcons.MarkUnread), stringResource(R.string.action_mark_unread))
     }
     OverflowMenu(
@@ -218,6 +227,8 @@ private fun MessageList(
     state: ConversationUiState.Loaded,
     onEvent: (ConversationEvent) -> Unit,
     loadAttachmentImage: (String) -> InlineImageData?,
+    canEditDraft: Boolean,
+    showReplyToolbar: Boolean,
 ) {
     val conversation = state.conversation
     val listState = rememberLazyListState()
@@ -226,11 +237,12 @@ private fun MessageList(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         // Space for the floating reply toolbar.
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = if (showReplyToolbar) 112.dp else 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         item(key = "subject") { SubjectHeader(conversation) }
-        items(conversation.messages, key = { it.id }) { message ->
+        itemsIndexed(conversation.messages, key = { _, message -> message.id }) { index, message ->
             MessageCard(
                 message = message,
                 initiallyExpanded = message.id == lastId || message.unread || message.isDraft,
@@ -239,7 +251,9 @@ private fun MessageList(
                 loadAttachmentImage = loadAttachmentImage,
                 modifier = Modifier
                     .widthIn(max = READING_WIDTH)
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp),
+                shape = ListItemDefaults.segmentedShapes(index, conversation.messages.size).shape,
+                canEditDraft = canEditDraft,
             )
         }
     }
@@ -257,7 +271,7 @@ private fun SubjectHeader(conversation: ConversationUi) {
     ) {
         Text(
             text = conversation.subject.ifBlank { stringResource(R.string.mail_no_subject) },
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },
         )
@@ -278,6 +292,8 @@ private fun MessageCard(
     onEvent: (ConversationEvent) -> Unit,
     loadAttachmentImage: (String) -> InlineImageData?,
     modifier: Modifier = Modifier,
+    shape: Shape,
+    canEditDraft: Boolean,
 ) {
     var expanded by rememberSaveable(message.id) { mutableStateOf(initiallyExpanded) }
     val expandedLabel = stringResource(R.string.reader_expanded)
@@ -286,8 +302,8 @@ private fun MessageCard(
         // No animateContentSize here: AnimatedVisibility below animates expanding, and a second size
         // animation kept a stale height in the two-pane layout when the WebView body grew after loading.
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = if (expanded) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
+        shape = shape,
+        color = if (expanded) MaterialTheme.colorScheme.surfaceBright else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
             MessageHeader(
@@ -331,6 +347,7 @@ private fun MessageCard(
                     if (message.isDraft) {
                         FilledTonalButton(
                             onClick = { onEvent(ConversationEvent.EditDraft(message.id)) },
+                            enabled = canEditDraft,
                             modifier = Modifier.padding(top = 12.dp),
                         ) { Text(stringResource(R.string.reader_edit_draft)) }
                     }
@@ -476,23 +493,26 @@ private fun MailBanner(banner: MailBannerUi, messageId: String, onEvent: (Conver
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Attachments(message: MessageUi, onEvent: (ConversationEvent) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        message.attachments.forEach { attachment ->
-            AssistChip(
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        message.attachments.forEachIndexed { index, attachment ->
+            val label = stringResource(R.string.reader_open_attachment, attachment.name)
+            SegmentedListItem(
                 onClick = { onEvent(ConversationEvent.OpenAttachment(message.id, attachment)) },
-                label = {
-                    Text(
-                        "${attachment.name} · ${Formatter.formatShortFileSize(context, attachment.sizeBytes)}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                shapes = ListItemDefaults.segmentedShapes(index, message.attachments.size),
+                supportingContent = { Text(Formatter.formatShortFileSize(context, attachment.sizeBytes)) },
+                leadingContent = {
+                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Icon(painterResource(VelinIcons.AttachFile), null, Modifier.padding(8.dp).size(20.dp))
+                    }
                 },
-                leadingIcon = { Icon(painterResource(VelinIcons.AttachFile), contentDescription = null, Modifier.size(18.dp)) },
-            )
+                trailingContent = { Icon(painterResource(VelinIcons.Download), contentDescription = null) },
+            ) {
+                Text(attachment.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

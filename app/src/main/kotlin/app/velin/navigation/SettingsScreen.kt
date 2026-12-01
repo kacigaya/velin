@@ -1,7 +1,8 @@
 package app.velin.navigation
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,19 +10,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,7 +54,7 @@ import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsScreen(
     account: Account,
@@ -55,61 +66,88 @@ internal fun SettingsScreen(
     onSignOut: () -> Unit,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val colors = MaterialTheme.colorScheme
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(VelinIcons.ArrowBack), stringResource(R.string.settings_back))
                     }
                 },
+                scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SenderAvatar(
-                            name = account.address.name,
-                            address = account.address.address,
-                            size = 56.dp,
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(account.address.name.ifBlank { account.address.address }, style = MaterialTheme.typography.titleLarge)
-                            if (account.address.name.isNotBlank()) Text(account.address.address, style = MaterialTheme.typography.bodyMedium)
+            LazyColumn(
+                modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SenderAvatar(
+                                name = account.address.name,
+                                address = account.address.address,
+                                size = 56.dp,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = colors.onPrimary,
+                                shape = MaterialShapes.Cookie9Sided.toShape(),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(account.address.name.ifBlank { account.address.address }, style = MaterialTheme.typography.titleLarge)
+                                if (account.address.name.isNotBlank()) Text(account.address.address, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_interface)) {
-                    SettingsRow(VelinIcons.Visibility, stringResource(R.string.settings_appearance), stringResource(R.string.settings_display_summary), onDisplaySettings)
-                    SettingsRow(VelinIcons.Contrast, stringResource(R.string.settings_contrast), stringResource(R.string.settings_contrast_summary), onAccessibilitySettings)
-                    SettingsRow(VelinIcons.Accessibility, stringResource(R.string.settings_accessibility), stringResource(R.string.settings_accessibility_summary), onAccessibilitySettings)
+                item {
+                    SettingsGroup(stringResource(R.string.settings_interface)) {
+                        SettingsRow(
+                            VelinIcons.Visibility, stringResource(R.string.settings_appearance),
+                            stringResource(R.string.settings_display_summary), colors.primaryContainer, colors.onPrimaryContainer,
+                            ListItemDefaults.segmentedShapes(0, 3), onClick = onDisplaySettings,
+                        )
+                        SettingsRow(
+                            VelinIcons.Contrast, stringResource(R.string.settings_contrast),
+                            stringResource(R.string.settings_contrast_summary), colors.secondaryContainer, colors.onSecondaryContainer,
+                            ListItemDefaults.segmentedShapes(1, 3), onClick = onAccessibilitySettings,
+                        )
+                        SettingsRow(
+                            VelinIcons.Accessibility, stringResource(R.string.settings_accessibility),
+                            stringResource(R.string.settings_accessibility_summary), colors.tertiaryContainer, colors.onTertiaryContainer,
+                            ListItemDefaults.segmentedShapes(2, 3), onClick = onAccessibilitySettings,
+                        )
+                    }
                 }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_privacy)) {
-                    SettingsRow(VelinIcons.Image, stringResource(R.string.settings_remote_images), stringResource(R.string.settings_remote_images_summary))
+                item {
+                    SettingsGroup(stringResource(R.string.settings_privacy)) {
+                        SettingsRow(
+                            VelinIcons.Image, stringResource(R.string.settings_remote_images),
+                            stringResource(R.string.settings_remote_images_summary), colors.secondaryContainer, colors.onSecondaryContainer,
+                        )
+                    }
                 }
-            }
-            item {
-                TextButton(onClick = { confirmSignOut = true }, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (signingOut) R.string.settings_signing_out else R.string.sign_out))
+                item {
+                    SettingsRow(
+                        VelinIcons.Logout, stringResource(if (signingOut) R.string.settings_signing_out else R.string.sign_out),
+                        account.address.address, colors.surfaceContainerHigh, colors.onSurfaceVariant,
+                        enabled = !signingOut, onClick = { confirmSignOut = true },
+                    )
                 }
             }
         }
@@ -133,32 +171,55 @@ internal fun SettingsScreen(
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, Modifier.padding(start = 8.dp).semantics { heading() }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
-        }
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
     }
 }
 
 @Composable
-private fun SettingsRow(@DrawableRes icon: Int, title: String, summary: String, onClick: (() -> Unit)? = null) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+private fun SettingsRow(
+    @DrawableRes icon: Int,
+    title: String,
+    summary: String,
+    tileColor: Color,
+    iconColor: Color,
+    shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1),
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    val tile: @Composable () -> Unit = {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = tileColor,
+            contentColor = iconColor,
         ) {
-            Icon(painterResource(icon), contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (onClick != null) Icon(
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(8.dp).size(24.dp))
+        }
+    }
+    val supporting: @Composable () -> Unit = { Text(summary) }
+    val headline: @Composable () -> Unit = { Text(title, style = MaterialTheme.typography.titleMedium) }
+    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    if (onClick == null) {
+        SegmentedListItem(
+            shapes = shapes,
+            colors = colors,
+            leadingContent = tile,
+            supportingContent = supporting,
+            content = headline,
+        )
+    } else {
+        SegmentedListItem(
+            onClick = onClick,
+            enabled = enabled,
+            shapes = shapes,
+            colors = colors,
+            leadingContent = tile,
+            supportingContent = supporting,
+            trailingContent = { Icon(
                 painterResource(VelinIcons.ExpandMore),
                 contentDescription = null,
                 modifier = Modifier.rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f),
-            )
-        }
+            ) },
+            content = headline,
+        )
     }
 }

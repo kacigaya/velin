@@ -90,7 +90,7 @@ class MailScreenshotTest {
     fun mailboxLargeText() = capture("mailbox_large_text") {
         val density = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f),
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
         ) {
             MailboxScreen(
                 state = MailboxUiState(folder = SampleMail.inbox, mails = SampleMail.mails, loading = false),

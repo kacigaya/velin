@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +63,17 @@ fun FolderPane(
     onLabelClick: (LabelUi) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showAccount: Boolean = true,
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
     val itemPadding = NavigationDrawerItemDefaults.ItemPadding
     LazyColumn(
         modifier = modifier,
-        contentPadding = WindowInsets.safeDrawing.asPaddingValues().let {
+        contentPadding = windowInsets.asPaddingValues().let {
             PaddingValues(top = it.calculateTopPadding() + 12.dp, bottom = it.calculateBottomPadding() + 12.dp)
         },
     ) {
-        state.account?.let { account ->
+        if (showAccount) state.account?.let { account ->
             item(key = "account") { AccountHeader(account) }
         }
         items(state.systemFolders, key = { it.id }) { folder ->
@@ -112,9 +117,40 @@ fun FolderPane(
 }
 
 @Composable
+fun SystemFolderRailItems(
+    state: FolderPaneState,
+    enabled: Boolean,
+    onFolderClick: (FolderUi) -> Unit,
+) {
+    state.systemFolders.filter { it.kind != FolderKind.Scheduled }.forEach { folder ->
+        val selected = folder.id == state.selectedId
+        WideNavigationRailItem(
+            railExpanded = false,
+            selected = selected,
+            enabled = enabled,
+            onClick = { onFolderClick(folder) },
+            label = { Text(folderName(folder), maxLines = 1) },
+            icon = {
+                BadgedBox(badge = {
+                    if (folder.unreadCount > 0) Badge { Text(unreadBadge(folder.unreadCount)) }
+                }) {
+                    Icon(painterResource(folderIcon(folder.kind, filled = selected)), contentDescription = null)
+                }
+            },
+        )
+    }
+}
+
+@Composable
 private fun FolderItem(folder: FolderUi, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     NavigationDrawerItem(
-        label = { Text(folderName(folder), maxLines = 1) },
+        label = {
+            Text(
+                folderName(folder),
+                maxLines = 1,
+                style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+            )
+        },
         icon = { Icon(painterResource(folderIcon(folder.kind, filled = selected)), contentDescription = null) },
         badge = if (folder.unreadCount > 0) {
             { Text(unreadBadge(folder.unreadCount), style = MaterialTheme.typography.labelLarge) }

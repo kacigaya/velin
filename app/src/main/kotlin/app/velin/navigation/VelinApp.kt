@@ -5,13 +5,29 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.toShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,9 +35,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -60,8 +84,11 @@ import app.velin.feature.mail.mailbox.SpamReportDialog
 import app.velin.feature.mail.mailbox.folderName
 import app.velin.feature.mail.R as MailR
 import app.velin.feature.mail.mailbox.MailboxEffect
+import app.velin.feature.mail.mailbox.MailboxEvent
 import app.velin.feature.mail.mailbox.MailboxScreen
 import app.velin.feature.mail.mailbox.MailboxViewModel
+import app.velin.feature.mail.mailbox.SystemFolderRailItems
+import app.velin.feature.mail.model.FolderUi
 import app.velin.feature.mail.reader.ConversationEffect
 import app.velin.feature.mail.reader.ConversationScreen
 import app.velin.feature.mail.reader.ConversationUiState
@@ -98,7 +125,7 @@ fun VelinApp(graph: AppGraph) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepository, mail: MailRepository) {
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
@@ -106,7 +133,25 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
     }
     val backStack = rememberNavBackStack(MailboxRoute)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val permanent = isFolderPanePermanent()
+    val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val configuration = LocalConfiguration.current
+    val showRail = adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+        configuration.screenHeightDp >= 648 * configuration.fontScale.coerceAtLeast(1f)
+    val baseDirective = calculatePaneScaffoldDirective(adaptiveInfo)
+    val directive = baseDirective.copy(maxHorizontalPartitions = baseDirective.maxHorizontalPartitions.coerceAtMost(2))
+    val twoPanes = directive.maxHorizontalPartitions > 1
+    val paneWidth = configuration.screenWidthDp.dp - if (showRail) FolderRailWidth else 0.dp
+    val replyWidth = (paneWidth - directive.horizontalPartitionSpacerSize) / 2
+    val canExpandFolders = showRail &&
+        adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_LARGE_LOWER_BOUND)
+    var foldersExpanded by rememberSaveable { mutableStateOf(false) }
+    val composing = backStack.lastOrNull() is ComposerRoute
+    val expanded = canExpandFolders && foldersExpanded && !composing
+    LaunchedEffect(canExpandFolders) {
+        if (canExpandFolders && (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open)) {
+            drawerState.close()
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -128,7 +173,9 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
             // Suspending calls run in their own coroutine: a snackbar would stall navigation,
             // and a cancelled drawer open would end this collector.
             when (effect) {
-                is MailboxEffect.OpenConversation -> backStack.showDetail(ConversationRoute(effect.conversationId))
+                is MailboxEffect.OpenConversation -> if (backStack.lastOrNull() !is ComposerRoute) {
+                    backStack.showDetail(ConversationRoute(effect.conversationId))
+                }
                 MailboxEffect.OpenFolders -> scope.launch { drawerState.open() }
                 is MailboxEffect.PickFolder -> moveRequest = effect.mailIds
                 is MailboxEffect.PickLabels -> labelRequest = effect.mailIds
@@ -147,7 +194,7 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                     else mailboxViewModel.reportSpam(effect.report)
                 }
                 is MailboxEffect.ActionFailed -> scope.launch { snackbar.showSnackbar(actionFailed) }
-                MailboxEffect.OpenComposer -> backStack.add(ComposerRoute())
+                MailboxEffect.OpenComposer -> backStack.showComposer(ComposerRoute())
                 // Search and account switching land with their milestones.
                 MailboxEffect.OpenAccount, is MailboxEffect.OpenSearch ->
                     scope.launch { snackbar.showSnackbar(notAvailable) }
@@ -197,22 +244,43 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
     }
 
     val folderPaneState by mailboxViewModel.folderPane.collectAsStateWithLifecycle()
+    val selectFolder: (FolderUi) -> Unit = selectFolder@{ folder ->
+        if (backStack.lastOrNull() is ComposerRoute) return@selectFolder
+        mailboxViewModel.selectFolder(folder.id)
+        backStack.popTo(MailboxRoute)
+        foldersExpanded = false
+        scope.launch { drawerState.close() }
+    }
     AdaptiveShell(
         drawerState = drawerState,
-        permanent = permanent,
-        folderPane = {
+        showRail = showRail,
+        useModalFolders = !canExpandFolders,
+        expanded = expanded,
+        navigationEnabled = !composing,
+        onMenu = {
+            if (canExpandFolders) foldersExpanded = !foldersExpanded
+            else scope.launch { drawerState.open() }
+        },
+        onCompose = {
+            foldersExpanded = false
+            mailboxViewModel.onEvent(MailboxEvent.Compose)
+        },
+        railItems = { SystemFolderRailItems(folderPaneState, !composing, selectFolder) },
+        folderPane = { showAccount ->
             FolderPane(
                 state = folderPaneState,
-                onFolderClick = { folder ->
-                    mailboxViewModel.selectFolder(folder.id)
-                    backStack.popTo(MailboxRoute)
-                    scope.launch { drawerState.close() }
-                },
+                onFolderClick = selectFolder,
                 onLabelClick = { scope.launch { snackbar.showSnackbar(notAvailable) } },
-                onSettingsClick = {
-                    backStack.add(SettingsRoute)
+                onSettingsClick = openSettings@{
+                    if (backStack.lastOrNull() is ComposerRoute) return@openSettings
+                    if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
+                    foldersExpanded = false
                     scope.launch { drawerState.close() }
                 },
+                showAccount = showAccount,
+                windowInsets = WindowInsets.safeDrawing.only(
+                    if (showAccount) WindowInsetsSides.Vertical else WindowInsetsSides.Bottom,
+                ),
             )
         },
     ) {
@@ -222,22 +290,32 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
-            sceneStrategies = listOf(rememberListDetailSceneStrategy()),
+            sceneStrategies = listOf(rememberListDetailSceneStrategy(directive = directive)),
             entryProvider = entryProvider {
                 entry<MailboxRoute>(
                     metadata = ListDetailSceneStrategy.listPane(
                         detailPlaceholder = {
-                            StatusMessage(icon = VelinIcons.Mail, title = stringResource(R.string.no_mail_selected))
+                            MailPaneCard(rounded = true) {
+                                StatusMessage(
+                                    icon = VelinIcons.Mail,
+                                    title = stringResource(R.string.no_mail_selected),
+                                    iconShape = MaterialShapes.Cookie12Sided.toShape(),
+                                )
+                            }
                         },
-                    ),
+                    ) + ListDetailSceneStrategy.preferredPaneSize(width = 400.dp),
                 ) {
                     val state by mailboxViewModel.state.collectAsStateWithLifecycle()
                     MailboxScreen(
                         state = state,
-                        onEvent = mailboxViewModel::onEvent,
-                        showFolderButton = !permanent,
-                        snackbarHostState = snackbar,
-                        highlightOpenMail = permanent,
+                        onEvent = { event ->
+                            if (!composing || event !is MailboxEvent.Open) mailboxViewModel.onEvent(event)
+                        },
+                        showFolderButton = !showRail && !composing,
+                        snackbarHostState = snackbar.takeUnless { composing },
+                        highlightOpenMail = twoPanes && backStack.lastOrNull() is ConversationRoute,
+                        showComposeButton = !showRail && !composing,
+                        rowsEnabled = !composing,
                     )
                 }
                 entry<ConversationRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
@@ -255,11 +333,11 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                                 ConversationEffect.PickFolder -> pickingFolder = true
                                 ConversationEffect.ConfirmSpamReport -> askingSpamReport = true
                                 ConversationEffect.ConfirmPhishingReport -> askingPhishingReport = true
-                                is ConversationEffect.EditDraft -> backStack.add(ComposerRoute(effect.messageId))
-                                is ConversationEffect.Reply -> backStack.add(ComposerRoute(respondTo = effect.messageId,
+                                is ConversationEffect.EditDraft -> backStack.showComposer(ComposerRoute(effect.messageId))
+                                is ConversationEffect.Reply -> backStack.showComposer(ComposerRoute(respondTo = effect.messageId,
                                     kind = if (effect.all) ResponseKind.ReplyAll else ResponseKind.Reply))
                                 is ConversationEffect.Forward ->
-                                    backStack.add(ComposerRoute(respondTo = effect.messageId, kind = ResponseKind.Forward))
+                                    backStack.showComposer(ComposerRoute(respondTo = effect.messageId, kind = ResponseKind.Forward))
                                 is ConversationEffect.OpenLink -> openLink(context, effect.uri)
                                 is ConversationEffect.OpenAttachment -> if (!openAttachment(context, effect.file, effect.mimeType)) {
                                     scope.launch { snackbar.showSnackbar(noViewer) }
@@ -299,17 +377,28 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                             onDismiss = { askingPhishingReport = false },
                         )
                     }
-                    ConversationScreen(
-                        state = state,
-                        onEvent = viewModel::onEvent,
-                        // List and detail share the screen from the same 840dp breakpoint.
-                        showBack = !permanent,
-                        loadAttachmentImage = viewModel::loadAttachmentImage,
-                        snackbarHostState = if (permanent) null else snackbar,
-                    )
+                    val sideBySide = paneIsExpanded(ListDetailPaneScaffoldRole.List) ||
+                        paneIsExpanded(ListDetailPaneScaffoldRole.Extra)
+                    MailPaneCard(rounded = sideBySide) { containerColor ->
+                        ConversationScreen(
+                            state = state,
+                            onEvent = viewModel::onEvent,
+                            showBack = !sideBySide,
+                            showActions = !composing,
+                            loadAttachmentImage = viewModel::loadAttachmentImage,
+                            snackbarHostState = snackbar.takeUnless { sideBySide || composing },
+                            containerColor = containerColor,
+                        )
+                    }
                 }
-                // Full screen: the composer is a task, not a detail of the list.
-                entry<ComposerRoute> { route ->
+                entry<ComposerRoute>(metadata = { route ->
+                    when {
+                        route.respondTo != null -> ListDetailSceneStrategy.extraPane() +
+                            ListDetailSceneStrategy.preferredPaneSize(width = replyWidth)
+                        route.draftId == null -> ListDetailSceneStrategy.detailPane()
+                        else -> emptyMap()
+                    }
+                }) { route ->
                     val viewModel = viewModel(key = "composer-${route.draftId}-${route.respondTo}-${route.kind}") {
                         ComposerViewModel(account, mailbox, mail, route.draftId, route.respondTo, route.kind ?: ResponseKind.Reply)
                     }
@@ -343,13 +432,19 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                     }
                     // System back saves the draft too, like the close button.
                     BackHandler { viewModel.onEvent(ComposerEvent.Close) }
-                    ComposerScreen(
-                        state = state,
-                        subject = viewModel.subject,
-                        body = viewModel.body,
-                        onEvent = viewModel::onEvent,
-                        snackbarHostState = snackbar,
+                    val sideBySide = paneIsExpanded(
+                        if (route.respondTo == null) ListDetailPaneScaffoldRole.List else ListDetailPaneScaffoldRole.Detail,
                     )
+                    MailPaneCard(rounded = sideBySide) { containerColor ->
+                        ComposerScreen(
+                            state = state,
+                            subject = viewModel.subject,
+                            body = viewModel.body,
+                            onEvent = viewModel::onEvent,
+                            snackbarHostState = snackbar,
+                            containerColor = containerColor,
+                        )
+                    }
                 }
                 entry<SettingsRoute> {
                     fun openSystemSettings(action: String) {
@@ -381,6 +476,23 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
             },
         )
     }
+    BackHandler(enabled = expanded) { foldersExpanded = false }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private fun paneIsExpanded(role: ThreePaneScaffoldRole): Boolean =
+    LocalListDetailSceneScope.current?.scaffoldTransitionScope?.scaffoldStateTransition
+        ?.targetState?.get(role) == PaneAdaptedValue.Expanded
+
+@Composable
+private fun MailPaneCard(rounded: Boolean, content: @Composable (Color) -> Unit) {
+    val containerColor = if (rounded) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.background
+    Surface(
+        modifier = if (rounded) Modifier.padding(end = 8.dp, bottom = 8.dp) else Modifier,
+        shape = if (rounded) MaterialTheme.shapes.extraLarge else RectangleShape,
+        color = containerColor,
+    ) { content(containerColor) }
 }
 
 /** Screen after sign-in when the graph has no mail backend; it still allows sign-out. */
@@ -404,4 +516,8 @@ private fun NavBackStack<NavKey>.showDetail(route: ConversationRoute) {
 
 private fun NavBackStack<NavKey>.popTo(route: NavKey) {
     while (size > 1 && last() != route) removeAt(lastIndex)
+}
+
+private fun NavBackStack<NavKey>.showComposer(route: ComposerRoute) {
+    if (lastOrNull() !is ComposerRoute) add(route)
 }

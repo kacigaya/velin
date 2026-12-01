@@ -4,12 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,30 +14,45 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.graphics.shapes.Morph
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.feature.mail.R
@@ -57,7 +69,6 @@ data class MailRowActions(
     val trashDeletes: Boolean = false,
 )
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MailRow(
     mail: MailSummaryUi,
@@ -67,42 +78,50 @@ fun MailRow(
     onLongClick: () -> Unit,
     actions: MailRowActions,
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraLarge,
+    shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1),
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    val container = when {
-        selected -> colors.secondaryContainer
-        mail.unread -> colors.surfaceContainerHigh
-        else -> colors.surfaceContainerLow
-    }
     val date = formatListDate(mail.receivedAt)
     val description = mailDescription(mail, date)
     val archiveLabel = stringResource(R.string.action_archive)
     val trashLabel = stringResource(if (actions.trashDeletes) R.string.action_delete_forever else R.string.action_trash)
     val readLabel = stringResource(if (mail.unread) R.string.action_mark_read else R.string.action_mark_unread)
 
-    Row(
+    val selectLabel = stringResource(if (selected && selectionMode) R.string.mailbox_deselect_mail else R.string.mailbox_select_mail)
+    SegmentedListItem(
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = selectLabel,
+        shapes = shapes,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = if (mail.unread) colors.surfaceContainerHigh else colors.surfaceContainerLow,
+            selectedContainerColor = colors.secondaryContainer,
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(shape)
-            .background(container)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .clearAndSetSemantics {
+            .semantics {
                 contentDescription = description
-                this.selected = selected
-                customActions = listOf(
+                if (enabled) customActions = listOf(
                     CustomAccessibilityAction(archiveLabel) { actions.onArchive(); true },
                     CustomAccessibilityAction(trashLabel) { actions.onTrash(); true },
                     CustomAccessibilityAction(readLabel) { actions.onToggleRead(); true },
                 )
+            },
+        leadingContent = {
+            Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(enabled = enabled, onClickLabel = selectLabel, role = Role.Button, onClick = onLongClick)
+                    .semantics { contentDescription = selectLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                SelectableAvatar(mail = mail, selected = selected, selectionMode = selectionMode)
             }
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        },
     ) {
-        SelectableAvatar(mail = mail, selected = selected, selectionMode = selectionMode)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -154,22 +173,38 @@ fun MailRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectableAvatar(mail: MailSummaryUi, selected: Boolean, selectionMode: Boolean) {
-    // Avatar flips to a check mark in selection mode, like Pixel apps.
-    val scale by animateFloatAsState(if (selectionMode && !selected) 0.9f else 1f, label = "avatarScale")
-    // An open-but-unselected row is highlighted only; the check mark means selection.
+    val checked = selected && selectionMode
+    val motion = MaterialTheme.motionScheme
+    val scale by animateFloatAsState(
+        if (selectionMode && !selected) 0.9f else 1f, motion.fastSpatialSpec(), label = "avatarScale",
+    )
+    val progress by animateFloatAsState(
+        if (checked) 1f else 0f, motion.fastSpatialSpec(), label = "avatarShape",
+    )
+    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
+    val shape = remember(morph, progress) {
+        object : Shape {
+            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+                val path = morph.toPath(progress = progress.coerceIn(0f, 1f), path = Path())
+                path.transform(Matrix().apply { scale(size.width, size.height) })
+                return Outline.Generic(path)
+            }
+        }
+    }
     AnimatedContent(
-        targetState = selected && selectionMode,
+        targetState = checked,
         modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
-        transitionSpec = { (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut()) },
+        transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
         label = "avatarSelection",
     ) { isSelected ->
         if (isSelected) {
             Box(
                 Modifier
                     .size(40.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                    .background(MaterialTheme.colorScheme.primary, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -179,7 +214,7 @@ private fun SelectableAvatar(mail: MailSummaryUi, selected: Boolean, selectionMo
                 )
             }
         } else {
-            SenderAvatar(name = mail.heading, address = mail.headingAddress)
+            SenderAvatar(name = mail.heading, address = mail.headingAddress, shape = shape)
         }
     }
 }

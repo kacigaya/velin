@@ -2,6 +2,7 @@ package app.velin.feature.mail.composer
 
 import android.text.format.Formatter
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,10 +34,12 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -48,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -206,27 +212,35 @@ fun ComposerScreen(
     modifier: Modifier = Modifier,
     /** The composer covers the whole window, so it shows the app's messages itself. */
     snackbarHostState: SnackbarHostState? = null,
+    containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
     var showCcBcc by rememberSaveable { mutableStateOf(state.cc.isNotEmpty() || state.bcc.isNotEmpty()) }
     Scaffold(
         modifier = modifier.imePadding(),
+        containerColor = containerColor,
         snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         topBar = {
             Column {
                 TopAppBar(
                     title = {},
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                     navigationIcon = {
                         IconButton(onClick = { onEvent(ComposerEvent.Close) }) {
                             Icon(painterResource(VelinIcons.Close), stringResource(R.string.composer_close))
                         }
                     },
                     actions = {
+                        val encryptionState = stringResource(
+                            if (state.confidential) R.string.mail_confidential else R.string.reader_not_confidential,
+                        )
                         IconButton(onClick = { onEvent(ComposerEvent.Attach) }) {
                             Icon(painterResource(VelinIcons.AttachFile), stringResource(R.string.composer_attach))
                         }
-                        IconToggleButton(
+                        FilledTonalIconToggleButton(
                             checked = state.confidential,
                             onCheckedChange = { onEvent(ComposerEvent.SetConfidential(it)) },
+                            shapes = IconButtonDefaults.toggleableShapes(),
+                            modifier = Modifier.semantics { stateDescription = encryptionState },
                         ) {
                             Icon(
                                 painterResource(if (state.confidential) VelinIcons.Lock else VelinIcons.LockOpen),
@@ -236,7 +250,7 @@ fun ComposerScreen(
                         SendSplitButton(state, onEvent, Modifier.padding(end = 8.dp))
                     },
                 )
-                if (state.sending || state.uploading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                if (state.uploading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
         },
     ) { padding ->
@@ -244,6 +258,7 @@ fun ComposerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -295,23 +310,36 @@ fun ComposerScreen(
 private fun SendSplitButton(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     val enabled = state.canSend && !state.sending
+    val sendingLabel = stringResource(R.string.composer_sending)
     SplitButtonLayout(
         modifier = modifier,
         leadingButton = {
-            SplitButtonDefaults.LeadingButton(onClick = { onEvent(ComposerEvent.Send) }, enabled = enabled) {
-                Icon(painterResource(VelinIcons.Send), contentDescription = null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
+            SplitButtonDefaults.LeadingButton(
+                onClick = { onEvent(ComposerEvent.Send) },
+                enabled = enabled,
+                modifier = Modifier.semantics { if (state.sending) contentDescription = sendingLabel },
+            ) {
+                AnimatedContent(targetState = state.sending, label = "sendProgress") { sending ->
+                    val iconSize = Modifier.size(SplitButtonDefaults.LeadingIconSize)
+                    if (sending) LoadingIndicator(iconSize, color = MaterialTheme.colorScheme.onSurface)
+                    else Icon(painterResource(VelinIcons.Send), contentDescription = null, iconSize)
+                }
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.composer_send))
             }
         },
         trailingButton = {
             val moreLabel = stringResource(R.string.composer_send_options)
+            val menuState = stringResource(if (menuOpen) R.string.reader_expanded else R.string.reader_collapsed)
             Column {
                 SplitButtonDefaults.TrailingButton(
                     checked = menuOpen,
                     onCheckedChange = { menuOpen = it },
                     enabled = enabled,
-                    modifier = Modifier.semantics { contentDescription = moreLabel },
+                    modifier = Modifier.semantics {
+                        contentDescription = moreLabel
+                        stateDescription = menuState
+                    },
                 ) {
                     Icon(painterResource(VelinIcons.ExpandMore), contentDescription = null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
                 }

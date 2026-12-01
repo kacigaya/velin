@@ -61,18 +61,20 @@ The app font is Google Sans Flex. It is bundled unmodified in `core/designsystem
 
 ## Android checks
 
-CI uses JDK 21, the Gradle wrapper, and Android SDK platform 37.0. From the repo root, run:
+CI uses JDK 21, the Gradle 9.9.0 wrapper, and Android SDK platform 37.0. From the repo root, run:
 
 ```sh
 ./gradlew testDebugUnitTest :core:domain:test :core:html:test --console=plain
 ./gradlew :app:assembleDebug --console=plain
 ./gradlew :feature:mail:testDebugUnitTest --tests '*MailScreenshotTest*' -Proborazzi.record=true
 ./gradlew :feature:auth:testDebugUnitTest --tests '*SignInScreenshotTest*' -Proborazzi.record=true
+./gradlew :app:testDebugUnitTest --tests '*ShellScreenshotTest*' --tests '*SettingsScreenTest*' -Proborazzi.record=true
 ```
 
 The debug APK is in `app/build/outputs/apk/debug/`. The mail screenshots are in `feature/mail/build/outputs/roborazzi/`.
 
-The sign-in screenshots are in `feature/auth/build/outputs/roborazzi/`.
+The sign-in screenshots are in `feature/auth/build/outputs/roborazzi/`. The shell and Settings screenshots are in
+`app/build/outputs/roborazzi/`.
 On the arm64 development host, the Android SDK is in `~/android-sdk`.
 The Android 15 redroid test device is at `127.0.0.1:5555`. Set
 `QEMU_LD_PREFIX=~/android-sdk/x86_64-root` to run the SDK's x86-64 ADB.

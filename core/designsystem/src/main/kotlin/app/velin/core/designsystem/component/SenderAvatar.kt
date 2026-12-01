@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -28,6 +29,7 @@ fun SenderAvatar(
     size: Dp = 40.dp,
     containerColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
+    shape: Shape = CircleShape,
 ) {
     val initials = remember(name, address) { initialsOf(name.ifBlank { address }) }
     val (hashedContainer, hashedContent) = avatarColors(address)
@@ -36,7 +38,7 @@ fun SenderAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .background(container, CircleShape)
+            .background(container, shape)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {

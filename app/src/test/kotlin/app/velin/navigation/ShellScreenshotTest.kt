@@ -1,8 +1,15 @@
 package app.velin.navigation
 
 import android.os.Looper
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import app.velin.core.designsystem.theme.VelinTheme
 import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
@@ -10,6 +17,7 @@ import app.velin.core.domain.Address
 import app.velin.core.domain.AttachmentId
 import app.velin.core.domain.AuthRepository
 import app.velin.core.domain.AuthState
+import app.velin.core.domain.BodyState
 import app.velin.core.domain.Conversation
 import app.velin.core.domain.ConversationId
 import app.velin.core.domain.Draft
@@ -24,6 +32,7 @@ import app.velin.core.domain.Label
 import app.velin.core.domain.LabelId
 import app.velin.core.domain.ListId
 import app.velin.core.domain.MailId
+import app.velin.core.domain.MailAuthentication
 import app.velin.core.domain.MailMessage
 import app.velin.core.domain.MailPage
 import app.velin.core.domain.MailRepository
@@ -32,7 +41,10 @@ import app.velin.core.domain.MailboxRepository
 import app.velin.core.domain.Outcome
 import app.velin.core.domain.PageCursor
 import app.velin.core.domain.Recipient
+import app.velin.core.domain.RecipientKeyState
+import app.velin.core.domain.RecipientType
 import app.velin.core.domain.ReplyType
+import app.velin.core.domain.ResponseKind
 import app.velin.core.domain.SecondFactorAnswer
 import app.velin.core.domain.SenderAlias
 import app.velin.core.domain.SyncState
@@ -61,12 +73,16 @@ class ShellScreenshotTest {
     private fun capture(name: String, graph: AppGraph = FakeGraph) {
         compose.mainClock.autoAdvance = false
         compose.setContent { VelinTheme(darkTheme = false, dynamicColor = false) { VelinApp(graph) } }
+        settle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    private fun settle() {
         // View model coroutines run on the main looper, which Robolectric pauses.
         repeat(3) {
             shadowOf(Looper.getMainLooper()).idle()
             compose.mainClock.advanceTimeBy(500)
         }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
     @Test
@@ -76,6 +92,54 @@ class ShellScreenshotTest {
     @Test
     @Config(sdk = [35], qualifiers = "w1280dp-h800dp-mdpi")
     fun tablet() = capture("shell_tablet")
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w673dp-h841dp-mdpi")
+    fun foldableOpensAllFoldersFromTheRail() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelinTheme(dynamicColor = true) { VelinApp(FakeGraph) } }
+        settle()
+        compose.onNodeWithText("Search in Inbox").assertIsDisplayed()
+        compose.onNodeWithText("Projects").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("Open folders").performClick()
+        settle()
+        compose.onNodeWithText("Projects").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell_foldable_folders.png")
+        compose.onNodeWithText("Projects").performClick()
+        settle()
+        compose.onNodeWithText("Search in Projects").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1280dp-h800dp-mdpi")
+    fun tabletReplyKeepsTheConversationBesideTheDraft() {
+        lateinit var back: OnBackPressedDispatcher
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            VelinTheme(dynamicColor = false) { VelinApp(FakeGraph) }
+        }
+        settle()
+        compose.onNodeWithText("Design review moved to Thursday").performClick()
+        settle()
+        compose.onNodeWithContentDescription("Open folders").performClick()
+        settle()
+        compose.onNodeWithText("Projects").assertIsDisplayed()
+        compose.runOnIdle { back.onBackPressed() }
+        settle()
+        compose.onNodeWithText("Projects").assertIsNotDisplayed()
+        compose.onNodeWithText("Reply").assertIsDisplayed()
+        compose.onNodeWithText("Reply").performClick()
+        settle()
+        compose.onNodeWithContentDescription("Save draft and close").assertIsDisplayed()
+        compose.onNodeWithText("Design review moved to Thursday").assertIsDisplayed()
+        compose.onNodeWithText("Search in Inbox").assertIsNotDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell_tablet_reply.png")
+        compose.onNodeWithContentDescription("Save draft and close").performClick()
+        settle()
+        compose.onNodeWithText("Search in Inbox").assertIsDisplayed()
+        compose.onNodeWithText("Reply").assertIsDisplayed()
+    }
 
     /** What a signed-in user sees without a mail backend. */
     @Test
@@ -133,7 +197,28 @@ internal object FakeGraph : AppGraph {
                 null,
             ),
         )
-        override fun conversation(account: AccountId, id: ConversationId): Flow<Outcome<Conversation>> = flowOf(Outcome.Failed(Failure.Offline))
+        override fun conversation(account: AccountId, id: ConversationId): Flow<Outcome<Conversation>> {
+            if (id != ConversationId(id("c", "c1"))) return flowOf(Outcome.Failed(Failure.Offline))
+            val message = MailMessage(
+                id = MailId(id("m", "m1")), from = Address("lena@tuta.com", "Lena Fischer"),
+                to = listOf(FakeGraph.account.address), cc = emptyList(), bcc = emptyList(), replyTo = emptyList(),
+                subject = "Design review moved to Thursday", sentAt = now, confidential = true, unread = false,
+                isDraft = false, body = BodyState.Loaded("<p>See you Thursday.</p>", false, false, emptyMap()),
+                attachments = emptyList(), authentication = MailAuthentication.Authenticated, finding = null,
+                scheduledSendAt = null,
+            )
+            return flowOf(Outcome.Success(Conversation(id, message.subject, emptyList(), FolderKind.Inbox, listOf(message))))
+        }
+        override suspend fun prepareResponse(account: AccountId, previous: MailId, kind: ResponseKind): Outcome<Draft> =
+            Outcome.Success(
+                Draft(
+                    id = null, sender = SenderAlias(FakeGraph.account.address, true),
+                    to = listOf(Recipient(Address("lena@tuta.com", "Lena Fischer"), RecipientType.Internal,
+                        keyState = RecipientKeyState.VerifiedTofu)),
+                    cc = emptyList(), bcc = emptyList(), subject = "Re: Design review moved to Thursday",
+                    plainText = "\n\n> See you Thursday.", confidential = true, attachments = emptyList(), scheduledSendAt = null,
+                ),
+            )
         override suspend fun loadMore(account: AccountId, folder: FolderId, cursor: PageCursor): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun load(account: AccountId, id: MailId): Outcome<MailMessage> = Outcome.Failed(Failure.Unsupported)
         override suspend fun setUnread(account: AccountId, ids: List<MailId>, unread: Boolean): Outcome<Unit> = Outcome.Success(Unit)

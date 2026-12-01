@@ -24,6 +24,15 @@
     <string name="mailbox_offline">Offline. Showing saved mail.</string>
     <string name="mailbox_selected_count">%1$d selected</string>
     <string name="mailbox_clear_selection">Clear selection</string>
+    <string name="mailbox_select_mail">Select mail</string>
+    <string name="mailbox_deselect_mail">Deselect mail</string>
+    <string name="folders_close">Close folders</string>
+    <plurals name="mailbox_unread_count">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <string name="reader_open_attachment">Open %1$s</string>
+    <string name="composer_sending">Sending mail</string>
     <string name="mailbox_today">Today</string>
     <string name="mailbox_yesterday">Yesterday</string>
     <string name="mailbox_earlier">Earlier</string>

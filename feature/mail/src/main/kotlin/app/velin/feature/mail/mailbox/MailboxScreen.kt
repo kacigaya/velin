@@ -2,6 +2,8 @@ package app.velin.feature.mail.mailbox
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,11 +13,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -24,9 +30,14 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Scaffold
@@ -40,6 +51,12 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.toShape
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -54,12 +71,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
@@ -126,9 +147,11 @@ fun MailboxScreen(
     onEvent: (MailboxEvent) -> Unit,
     modifier: Modifier = Modifier,
     showFolderButton: Boolean = true,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    snackbarHostState: SnackbarHostState? = remember { SnackbarHostState() },
     /** True when the open conversation shows beside the list, so its row stays marked. */
     highlightOpenMail: Boolean = false,
+    showComposeButton: Boolean = true,
+    rowsEnabled: Boolean = true,
 ) {
     val listState = rememberLazyListState()
     // Keyed rows keep the first visible row in place, so a new mail above it stays out of view. A list at the top
@@ -139,14 +162,38 @@ fun MailboxScreen(
             if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
         }
     }
-    val selectionMode = state.selectedIds.isNotEmpty()
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    val selectionMode = rowsEnabled && state.selectedIds.isNotEmpty()
+    val fabExpanded by remember {
+        derivedStateOf { listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0 }
+    }
     val searchScrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+    val statusBars = WindowInsets.statusBars
+    val surface = MaterialTheme.colorScheme.surface
+    val motion = MaterialTheme.motionScheme
+    val fabAlignment by animateFloatAsState(
+        targetValue = if (selectionMode) 0f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "mailboxActionsAlignment",
+    )
 
     LoadMoreEffect(listState, state, onEvent)
 
     Scaffold(
-        modifier = modifier.nestedScroll(searchScrollBehavior.nestedScrollConnection),
+        modifier = modifier
+            .nestedScroll(searchScrollBehavior.nestedScrollConnection)
+            .drawWithContent {
+                drawContent()
+                val inset = statusBars.getTop(this).toFloat()
+                val scroll = searchScrollBehavior.scrollState
+                val collapsed = if (scroll.scrollOffsetLimit < 0f) scroll.scrollOffset / scroll.scrollOffsetLimit else 0f
+                if (!selectionMode && inset > 0f && collapsed > 0.75f) {
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(surface, Color.Transparent), endY = inset),
+                        size = Size(size.width, inset),
+                        alpha = ((collapsed - 0.75f) * 4f).coerceIn(0f, 1f),
+                    )
+                }
+            },
         topBar = {
             AnimatedContent(
                 targetState = selectionMode,
@@ -160,36 +207,56 @@ fun MailboxScreen(
                 }
             }
         },
+        floatingActionButtonPosition = FabPosition.Center,
         floatingActionButton = {
-            if (!selectionMode) {
-                val composeLabel = stringResource(R.string.mailbox_compose)
-                ExtendedFloatingActionButton(
-                    text = { Text(composeLabel) },
-                    icon = { Icon(painterResource(VelinIcons.Edit), contentDescription = null) },
-                    onClick = { onEvent(MailboxEvent.Compose) },
-                    expanded = fabExpanded,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    // The label text is not exposed to accessibility, and it hides when collapsed.
-                    modifier = Modifier.semantics { contentDescription = composeLabel },
-                )
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                contentAlignment = BiasAlignment(fabAlignment.coerceIn(0f, 1f), 0f),
+            ) {
+                AnimatedContent(
+                    targetState = selectionMode,
+                    transitionSpec = {
+                        (fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()))
+                            .using(SizeTransform { _, _ -> motion.fastSpatialSpec() })
+                    },
+                    label = "mailboxActions",
+                ) { selecting ->
+                    if (selecting) {
+                        SelectionToolbar(state, onEvent)
+                    } else if (showComposeButton) {
+                        val composeLabel = stringResource(R.string.mailbox_compose)
+                        ExtendedFloatingActionButton(
+                            text = { Text(composeLabel) },
+                            icon = { Icon(painterResource(VelinIcons.Edit), contentDescription = null) },
+                            onClick = { onEvent(MailboxEvent.Compose) },
+                            expanded = fabExpanded,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.semantics { contentDescription = composeLabel },
+                        )
+                    }
+                }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(
                     text = state.folder?.let { folderName(it) } ?: stringResource(R.string.folder_inbox),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLargeEmphasized,
                     modifier = Modifier.semantics { heading() },
                 )
-
+                val unread = state.folder?.unreadCount ?: 0
+                if (unread > 0) Text(
+                    pluralStringResource(R.plurals.mailbox_unread_count, unread, unread),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
             when {
                 state.loading && state.mails.isEmpty() -> LoadingPane(stringResource(R.string.mailbox_loading))
-                else -> MailList(state, listState, selectionMode, highlightOpenMail, onEvent)
+                else -> MailList(state, listState, selectionMode, highlightOpenMail, showComposeButton, rowsEnabled, onEvent)
             }
         }
     }
@@ -202,6 +269,8 @@ private fun MailList(
     listState: LazyListState,
     selectionMode: Boolean,
     highlightOpenMail: Boolean,
+    showComposeButton: Boolean,
+    rowsEnabled: Boolean,
     onEvent: (MailboxEvent) -> Unit,
 ) {
     val refreshState = rememberPullToRefreshState()
@@ -222,6 +291,8 @@ private fun MailList(
                 icon = state.folder?.kind?.let(::folderIcon) ?: VelinIcons.Inbox,
                 title = stringResource(R.string.mailbox_empty_title),
                 body = stringResource(R.string.mailbox_empty_body),
+                iconShape = MaterialShapes.SoftBurst.toShape(),
+                animateIcon = (state.folder?.kind ?: FolderKind.Inbox) == FolderKind.Inbox,
             )
             return@PullToRefreshBox
         }
@@ -231,7 +302,7 @@ private fun MailList(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             // Room for the FAB so the last row stays reachable.
-            contentPadding = PaddingValues(bottom = 96.dp),
+            contentPadding = PaddingValues(bottom = if (selectionMode || showComposeButton) 96.dp else 16.dp),
         ) {
             item(key = "offline", contentType = "banner") {
                 AnimatedVisibility(
@@ -263,26 +334,21 @@ private fun MailList(
                     SwipeableMailRow(
                         mail = mail,
                         folderKind = state.folder?.kind,
-                        selected = mail.id in state.selectedIds || (highlightOpenMail && !selectionMode && mail.id == state.openMailId),
+                        selected = if (selectionMode) mail.id in state.selectedIds
+                            else highlightOpenMail && mail.id == state.openMailId,
                         selectionMode = selectionMode,
+                        enabled = rowsEnabled,
                         onEvent = onEvent,
-                        shape = MaterialTheme.shapes.extraLarge.let { outer ->
-                            val inner = MaterialTheme.shapes.extraSmall.topStart
-                            outer.copy(
-                                topStart = if (firstInGroup) outer.topStart else inner,
-                                topEnd = if (firstInGroup) outer.topEnd else inner,
-                                bottomStart = if (lastInGroup) outer.bottomStart else inner,
-                                bottomEnd = if (lastInGroup) outer.bottomEnd else inner,
-                            )
-                        },
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = if (firstInGroup) 0 else if (lastInGroup) 2 else 1,
+                            count = if (firstInGroup && lastInGroup) 1 else 3,
+                        ),
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            bottom = if (lastInGroup) 0.dp else ListItemDefaults.SegmentedGap,
+                        ),
                     )
-                    if (!lastInGroup) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            thickness = 2.dp,
-                            color = MaterialTheme.colorScheme.surface,
-                        )
-                    }
                 }
             }
         }
@@ -296,8 +362,9 @@ private fun SwipeableMailRow(
     folderKind: FolderKind?,
     selected: Boolean,
     selectionMode: Boolean,
+    enabled: Boolean,
     onEvent: (MailboxEvent) -> Unit,
-    shape: androidx.compose.ui.graphics.Shape,
+    shapes: ListItemShapes,
     modifier: Modifier = Modifier,
 ) {
     val ids = setOf(mail.id)
@@ -315,7 +382,7 @@ private fun SwipeableMailRow(
     SwipeToDismissBox(
         state = swipeState,
         modifier = modifier,
-        gesturesEnabled = !selectionMode,
+        gesturesEnabled = enabled && !selectionMode,
         backgroundContent = { SwipeBackground(swipeState.dismissDirection, folderKind) },
         onDismiss = { direction ->
             when (direction) {
@@ -333,12 +400,13 @@ private fun SwipeableMailRow(
                 mail = mail,
                 selected = selected,
                 selectionMode = selectionMode,
+                enabled = enabled,
                 onClick = {
                     if (selectionMode) onEvent(MailboxEvent.ToggleSelection(mail.id)) else onEvent(MailboxEvent.Open(mail))
                 },
                 onLongClick = { onEvent(MailboxEvent.ToggleSelection(mail.id)) },
                 actions = actions,
-                shape = shape,
+                shapes = shapes,
             )
         }
     }
@@ -359,7 +427,6 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, folderKind: Folde
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
             .clip(MaterialTheme.shapes.large)
             .background(container)
             .padding(horizontal = 24.dp),
@@ -411,41 +478,58 @@ private fun SearchTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(state: MailboxUiState, onEvent: (MailboxEvent) -> Unit) {
-    val ids: Set<String> = state.selectedIds
-    val anyUnread = state.mails.any { it.id in ids && it.unread }
     TopAppBar(
-        title = { Text(stringResource(R.string.mailbox_selected_count, ids.size)) },
+        title = {
+            Text(
+                stringResource(R.string.mailbox_selected_count, state.selectedIds.size),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        },
         navigationIcon = {
             IconButton(onClick = { onEvent(MailboxEvent.ClearSelection) }) {
                 Icon(painterResource(VelinIcons.Close), stringResource(R.string.mailbox_clear_selection))
             }
         },
-        actions = {
-            IconButton(onClick = { onEvent(MailboxEvent.Archive(ids)) }) {
-                Icon(painterResource(VelinIcons.Archive), stringResource(R.string.action_archive))
-            }
-            IconButton(onClick = { onEvent(MailboxEvent.Trash(ids)) }) {
-                val deletes = state.folder?.kind.let { it == FolderKind.Trash || it == FolderKind.Spam }
-                Icon(painterResource(VelinIcons.Delete),
-                    stringResource(if (deletes) R.string.action_delete_forever else R.string.action_trash))
-            }
-            IconButton(onClick = { onEvent(MailboxEvent.SetUnread(ids, !anyUnread)) }) {
-                if (anyUnread) {
-                    Icon(painterResource(VelinIcons.MarkRead), stringResource(R.string.action_mark_read))
-                } else {
-                    Icon(painterResource(VelinIcons.MarkUnread), stringResource(R.string.action_mark_unread))
-                }
-            }
-            OverflowMenu(
-                listOf(
-                    OverflowAction(stringResource(R.string.action_move), VelinIcons.Move) { onEvent(MailboxEvent.Move(ids)) },
-                    OverflowAction(stringResource(R.string.action_label), VelinIcons.Label) { onEvent(MailboxEvent.Label(ids)) },
-                    OverflowAction(stringResource(R.string.action_report_spam), VelinIcons.Report) { onEvent(MailboxEvent.ReportSpam(ids)) },
-                ),
-            )
-        },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionToolbar(state: MailboxUiState, onEvent: (MailboxEvent) -> Unit) {
+    val ids = state.selectedIds
+    val anyUnread = state.mails.any { it.id in ids && it.unread }
+    val deletes = state.folder?.kind in setOf(FolderKind.Trash, FolderKind.Spam)
+    val actions = listOf(
+        OverflowAction(stringResource(R.string.action_archive), VelinIcons.Archive) { onEvent(MailboxEvent.Archive(ids)) },
+        OverflowAction(
+            stringResource(if (deletes) R.string.action_delete_forever else R.string.action_trash), VelinIcons.Delete,
+        ) { onEvent(MailboxEvent.Trash(ids)) },
+        OverflowAction(
+            stringResource(if (anyUnread) R.string.action_mark_read else R.string.action_mark_unread),
+            if (anyUnread) VelinIcons.MarkRead else VelinIcons.MarkUnread,
+        ) { onEvent(MailboxEvent.SetUnread(ids, !anyUnread)) },
+        OverflowAction(stringResource(R.string.action_move), VelinIcons.Move) { onEvent(MailboxEvent.Move(ids)) },
+        OverflowAction(stringResource(R.string.action_label), VelinIcons.Label) { onEvent(MailboxEvent.Label(ids)) },
+        OverflowAction(stringResource(R.string.action_report_spam), VelinIcons.Report) { onEvent(MailboxEvent.ReportSpam(ids)) },
+    )
+    BoxWithConstraints {
+        val visible = ((maxWidth - 32.dp) / 48.dp).toInt().minus(1).coerceIn(0, actions.lastIndex)
+        HorizontalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()) {
+            actions.take(visible).forEach { action ->
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text(action.label) } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = action.onClick, enabled = ids.isNotEmpty()) {
+                        Icon(painterResource(action.icon), action.label)
+                    }
+                }
+            }
+            if (ids.isNotEmpty()) OverflowMenu(actions.drop(visible))
+        }
+    }
 }
 
 @Composable
