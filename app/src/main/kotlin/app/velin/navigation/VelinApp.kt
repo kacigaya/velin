@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
@@ -54,9 +55,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.velin.R
 import app.velin.core.designsystem.component.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
+import app.velin.core.designsystem.motion.backGestureProgress
 import app.velin.core.domain.Account
 import app.velin.core.domain.AuthRepository
 import app.velin.core.domain.AuthState
@@ -66,7 +71,6 @@ import app.velin.core.domain.Outcome
 import app.velin.core.domain.ResponseKind
 import app.velin.feature.auth.SignInScreen
 import app.velin.feature.auth.SignInViewModel
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import app.velin.core.domain.Failure
@@ -140,11 +144,14 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
     val baseDirective = calculatePaneScaffoldDirective(adaptiveInfo)
     val directive = baseDirective.copy(maxHorizontalPartitions = baseDirective.maxHorizontalPartitions.coerceAtMost(2))
     val twoPanes = directive.maxHorizontalPartitions > 1
+    val transitions = navTransitions(twoPanes)
     val paneWidth = configuration.screenWidthDp.dp - if (showRail) FolderRailWidth else 0.dp
     val replyWidth = (paneWidth - directive.horizontalPartitionSpacerSize) / 2
     val canExpandFolders = showRail &&
         adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_LARGE_LOWER_BOUND)
     var foldersExpanded by rememberSaveable { mutableStateOf(false) }
+    val folderBack = rememberNavigationEventState(NavigationEventInfo.None)
+    val folderProgress = folderBack.backGestureProgress()
     val composing = backStack.lastOrNull() is ComposerRoute
     val expanded = canExpandFolders && foldersExpanded && !composing
     LaunchedEffect(canExpandFolders) {
@@ -256,6 +263,7 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
         showRail = showRail,
         useModalFolders = !canExpandFolders,
         expanded = expanded,
+        collapseProgress = folderProgress,
         navigationEnabled = !composing,
         onMenu = {
             if (canExpandFolders) foldersExpanded = !foldersExpanded
@@ -291,6 +299,9 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             sceneStrategies = listOf(rememberListDetailSceneStrategy(directive = directive)),
+            transitionSpec = transitions.push,
+            popTransitionSpec = transitions.pop,
+            predictivePopTransitionSpec = transitions.predictivePop,
             entryProvider = entryProvider {
                 entry<MailboxRoute>(
                     metadata = ListDetailSceneStrategy.listPane(
@@ -431,11 +442,24 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                         }
                     }
                     // System back saves the draft too, like the close button.
-                    BackHandler { viewModel.onEvent(ComposerEvent.Close) }
+                    val back = rememberNavigationEventState(NavigationEventInfo.None)
+                    NavigationBackHandler(
+                        state = back,
+                        onBackCompleted = { viewModel.onEvent(ComposerEvent.Close) },
+                    )
+                    val backProgress = back.backGestureProgress()
                     val sideBySide = paneIsExpanded(
                         if (route.respondTo == null) ListDetailPaneScaffoldRole.List else ListDetailPaneScaffoldRole.Detail,
                     )
-                    MailPaneCard(rounded = sideBySide) { containerColor ->
+                    MailPaneCard(
+                        rounded = sideBySide,
+                        modifier = Modifier.graphicsLayer {
+                            val scale = 1f - (1f - PredictiveBackScale) * backProgress
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - backProgress
+                        },
+                    ) { containerColor ->
                         ComposerScreen(
                             state = state,
                             subject = viewModel.subject,
@@ -476,7 +500,11 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
             },
         )
     }
-    BackHandler(enabled = expanded) { foldersExpanded = false }
+    NavigationBackHandler(
+        state = folderBack,
+        isBackEnabled = expanded,
+        onBackCompleted = { foldersExpanded = false },
+    )
 }
 
 @Composable
@@ -486,10 +514,10 @@ private fun paneIsExpanded(role: ThreePaneScaffoldRole): Boolean =
         ?.targetState?.get(role) == PaneAdaptedValue.Expanded
 
 @Composable
-private fun MailPaneCard(rounded: Boolean, content: @Composable (Color) -> Unit) {
+private fun MailPaneCard(rounded: Boolean, modifier: Modifier = Modifier, content: @Composable (Color) -> Unit) {
     val containerColor = if (rounded) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.background
     Surface(
-        modifier = if (rounded) Modifier.padding(end = 8.dp, bottom = 8.dp) else Modifier,
+        modifier = modifier.then(if (rounded) Modifier.padding(end = 8.dp, bottom = 8.dp) else Modifier),
         shape = if (rounded) MaterialTheme.shapes.extraLarge else RectangleShape,
         color = containerColor,
     ) { content(containerColor) }

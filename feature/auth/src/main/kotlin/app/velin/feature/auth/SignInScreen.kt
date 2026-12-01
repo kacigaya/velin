@@ -1,6 +1,5 @@
 package app.velin.feature.auth
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.R as DesignR
@@ -137,7 +139,8 @@ fun SignInScreen(state: SignInUiState, onEvent: (SignInEvent) -> Unit, modifier:
             SignInPage.Verification -> onEvent(SignInEvent.CancelSecondFactor)
         }
     }
-    BackHandler(enabled = canGoBack, onBack = back)
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(state = backState, isBackEnabled = canGoBack, onBackCompleted = back)
 
     val error = credentials?.error?.takeIf { submittedAddress == null || submittedAddress == confirmedAddress }
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {

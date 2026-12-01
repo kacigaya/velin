@@ -28,6 +28,8 @@ import androidx.compose.material3.WideNavigationRail
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +44,7 @@ fun AdaptiveShell(
     showRail: Boolean,
     useModalFolders: Boolean,
     expanded: Boolean,
+    collapseProgress: Float,
     navigationEnabled: Boolean,
     onMenu: () -> Unit,
     onCompose: () -> Unit,
@@ -65,9 +68,15 @@ fun AdaptiveShell(
                 if (expanded) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.width(280.dp).fillMaxHeight(),
+                        modifier = Modifier.width(ExpandedFoldersWidth + (FolderRailWidth - ExpandedFoldersWidth) * collapseProgress)
+                            .fillMaxHeight()
+                            .clipToBounds(),
                     ) {
-                        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
+                        Column(
+                            Modifier
+                                .graphicsLayer { alpha = 1f - collapseProgress }
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+                        ) {
                             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                                 RailHeader(expanded = true, navigationEnabled, onMenu, onCompose)
                             }
@@ -123,3 +132,6 @@ private fun RailHeader(expanded: Boolean, enabled: Boolean, onMenu: () -> Unit, 
 }
 
 internal val FolderRailWidth = 96.dp
+
+/** Width of the folder pane when it is expanded over the rail. */
+private val ExpandedFoldersWidth = 280.dp
