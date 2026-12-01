@@ -3,6 +3,8 @@ package app.velin.feature.mail.reader
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +14,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,15 +55,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -67,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Velocity
 import app.velin.core.designsystem.component.LoadingPane
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.component.StatusMessage
@@ -86,6 +101,7 @@ import app.velin.feature.mail.model.RecipientUi
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.flow.collectLatest
 
 sealed interface ConversationUiState {
     data object Loading : ConversationUiState
@@ -140,13 +156,39 @@ fun ConversationScreen(
     containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val listState = rememberLazyListState()
     val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
+    val toolbarCanTranslate by remember(listState, toolbarScrollBehavior) {
+        derivedStateOf { listState.canScrollForward || toolbarScrollBehavior.state.offset < 0f }
+    }
+    val toolbarScrollConnection = remember(listState, toolbarScrollBehavior) {
+        object : NestedScrollConnection by toolbarScrollBehavior {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (listState.canScrollForward) toolbarScrollBehavior.onPostScroll(consumed, available, source)
+                else Offset.Zero
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+                if (listState.canScrollForward) toolbarScrollBehavior.onPostFling(consumed, available)
+                else Velocity.Zero
+        }
+    }
+    LaunchedEffect(listState, toolbarScrollBehavior) {
+        val toolbarState = toolbarScrollBehavior.state
+        snapshotFlow { !listState.canScrollForward && toolbarState.offset < 0f }.collectLatest { reveal ->
+            if (reveal) {
+                AnimationState(toolbarState.offset).animateTo(0f, toolbarScrollBehavior.snapAnimationSpec) {
+                    toolbarState.offset = value
+                }
+            }
+        }
+    }
     Scaffold(
         modifier = modifier
             .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .nestedScroll(toolbarScrollBehavior),
+            .nestedScroll(toolbarScrollConnection),
         snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         containerColor = containerColor,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         topBar = {
             TopAppBar(
                 title = {},
@@ -163,7 +205,7 @@ fun ConversationScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).clipToBounds()) {
             when (state) {
                 ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading))
                 ConversationUiState.NotFound -> StatusMessage(
@@ -180,13 +222,13 @@ fun ConversationScreen(
                 )
                 is ConversationUiState.Loaded -> {
                     val latest = state.conversation.messages.lastOrNull { !it.isDraft }
-                    MessageList(state, onEvent, loadAttachmentImage, showActions, showActions && latest != null)
+                    MessageList(state, listState, onEvent, loadAttachmentImage, showActions, showActions && latest != null)
                     if (showActions && latest != null) {
                         ReplyToolbar(
                             messageId = latest.id,
                             canReplyAll = latest.to.size + latest.cc.size > 1,
                             onEvent = onEvent,
-                            scrollBehavior = toolbarScrollBehavior,
+                            scrollBehavior = if (toolbarCanTranslate) toolbarScrollBehavior else null,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .offset(y = -ScreenOffset),
@@ -225,13 +267,13 @@ private fun ConversationActions(conversation: ConversationUi, onEvent: (Conversa
 @Composable
 private fun MessageList(
     state: ConversationUiState.Loaded,
+    listState: LazyListState,
     onEvent: (ConversationEvent) -> Unit,
     loadAttachmentImage: (String) -> InlineImageData?,
     canEditDraft: Boolean,
     showReplyToolbar: Boolean,
 ) {
     val conversation = state.conversation
-    val listState = rememberLazyListState()
     val lastId = conversation.messages.lastOrNull()?.id
     LazyColumn(
         state = listState,
@@ -523,7 +565,7 @@ private fun ReplyToolbar(
     messageId: String,
     canReplyAll: Boolean,
     onEvent: (ConversationEvent) -> Unit,
-    scrollBehavior: FloatingToolbarScrollBehavior,
+    scrollBehavior: FloatingToolbarScrollBehavior?,
     modifier: Modifier = Modifier,
 ) {
     HorizontalFloatingToolbar(

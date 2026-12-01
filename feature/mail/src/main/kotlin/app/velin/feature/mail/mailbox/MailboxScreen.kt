@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -155,16 +156,16 @@ fun MailboxScreen(
 ) {
     val listState = rememberLazyListState()
     // Keyed rows keep the first visible row in place, so a new mail above it stays out of view. A list at the top
-    // stays at the top. Row 0 is the offline banner, which has no height online. This runs before the next layout.
+    // stays at the top. This runs before the next layout.
     val newestMail = state.mails.firstOrNull()?.id
     remember(newestMail) {
         Snapshot.withoutReadObservation {
-            if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
         }
     }
     val selectionMode = rowsEnabled && state.selectedIds.isNotEmpty()
     val fabExpanded by remember {
-        derivedStateOf { listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0 }
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
     val searchScrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
     val statusBars = WindowInsets.statusBars
@@ -254,10 +255,7 @@ fun MailboxScreen(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            when {
-                state.loading && state.mails.isEmpty() -> LoadingPane(stringResource(R.string.mailbox_loading))
-                else -> MailList(state, listState, selectionMode, highlightOpenMail, showComposeButton, rowsEnabled, onEvent)
-            }
+            MailList(state, listState, selectionMode, highlightOpenMail, showComposeButton, rowsEnabled, onEvent)
         }
     }
 }
@@ -274,18 +272,29 @@ private fun MailList(
     onEvent: (MailboxEvent) -> Unit,
 ) {
     val refreshState = rememberPullToRefreshState()
+    val pulling by remember(refreshState) { derivedStateOf { refreshState.distanceFraction > 0f } }
+    val initialLoading = state.loading && state.mails.isEmpty()
+    val refreshing = state.refreshing && !initialLoading
     PullToRefreshBox(
-        isRefreshing = state.refreshing,
+        modifier = Modifier.fillMaxSize(),
+        isRefreshing = refreshing,
+        enabled = !initialLoading,
         onRefresh = { onEvent(MailboxEvent.Refresh) },
         state = refreshState,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(
-                state = refreshState,
-                isRefreshing = state.refreshing,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            if (pulling || refreshing) {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = refreshState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
         },
     ) {
+        if (initialLoading) {
+            LoadingPane(stringResource(R.string.mailbox_loading))
+            return@PullToRefreshBox
+        }
         if (state.mails.isEmpty()) {
             StatusMessage(
                 icon = state.folder?.kind?.let(::folderIcon) ?: VelinIcons.Inbox,
@@ -301,21 +310,22 @@ private fun MailList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
+            overscrollEffect = if (refreshing && !listState.canScrollBackward) null else rememberOverscrollEffect(),
             // Room for the FAB so the last row stays reachable.
             contentPadding = PaddingValues(bottom = if (selectionMode || showComposeButton) 96.dp else 16.dp),
         ) {
-            item(key = "offline", contentType = "banner") {
-                AnimatedVisibility(
-                    visible = state.offline,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) { OfflineBanner() }
-            }
             itemsIndexed(state.mails, key = { _, mail -> mail.id }, contentType = { _, _ -> "mail" }) { index, mail ->
                 val group = mailDayGroup(mail.receivedAt, today, zone)
                 val firstInGroup = index == 0 || mailDayGroup(state.mails[index - 1].receivedAt, today, zone) != group
                 val lastInGroup = index == state.mails.lastIndex || mailDayGroup(state.mails[index + 1].receivedAt, today, zone) != group
                 Column(Modifier.animateItem()) {
+                    if (index == 0) {
+                        AnimatedVisibility(
+                            visible = state.offline,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) { OfflineBanner() }
+                    }
                     if (firstInGroup) {
                         Text(
                             text = stringResource(

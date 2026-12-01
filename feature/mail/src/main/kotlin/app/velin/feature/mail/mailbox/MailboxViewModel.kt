@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -87,10 +86,10 @@ class MailboxViewModel(
     }
 
     // Shared so paging reads the same page the screen shows.
-    private val page: StateFlow<MailPage?> = currentFolder
+    private val page: StateFlow<Pair<FolderId, MailPage>?> = currentFolder
         .map { it?.id }
         .distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) emptyFlow() else mail.messages(account.id, id).onStart<MailPage?> { emit(null) } }
+        .flatMapLatest { id -> if (id == null) emptyFlow() else mail.messages(account.id, id).map { id to it } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val folderPane: StateFlow<FolderPaneState> = combine(folders, mailbox.labels(account.id), currentFolder) { all, labels, current ->
@@ -113,7 +112,8 @@ class MailboxViewModel(
         page,
         mailbox.syncState(account.id),
         combine(selection, openMailId, refreshing, ::Triple),
-    ) { folder, page, sync, (selected, open, isRefreshing) ->
+    ) { folder, loadedPage, sync, (selected, open, isRefreshing) ->
+        val page = loadedPage?.takeIf { it.first == folder?.id }?.second
         val mails = page?.mails.orEmpty().map { it.toUi() }.toImmutableList()
         MailboxUiState(
             account = accountUi,
@@ -150,14 +150,18 @@ class MailboxViewModel(
             is MailboxEvent.ToggleSelection -> selection.update { if (event.mailId in it) it.removing(event.mailId) else it.adding(event.mailId) }
             MailboxEvent.ClearSelection -> selection.value = persistentSetOf()
             MailboxEvent.Refresh -> viewModelScope.launch {
-                refreshing.value = true
-                report(mailbox.sync(account.id))
-                refreshing.value = false
+                if (!refreshing.compareAndSet(expect = false, update = true)) return@launch
+                try {
+                    report(mailbox.sync(account.id))
+                } finally {
+                    refreshing.value = false
+                }
             }
             MailboxEvent.LoadMore -> viewModelScope.launch {
                 val folder = state.value.folder ?: return@launch
-                val cursor = page.value?.next ?: return@launch
-                report(mail.loadMore(account.id, FolderId(entityIdOf(folder.id)), cursor))
+                val folderId = FolderId(entityIdOf(folder.id))
+                val cursor = page.value?.takeIf { it.first == folderId }?.second?.next ?: return@launch
+                report(mail.loadMore(account.id, folderId, cursor))
             }
             MailboxEvent.Compose -> effectChannel.trySend(MailboxEffect.OpenComposer)
             MailboxEvent.OpenFolders -> effectChannel.trySend(MailboxEffect.OpenFolders)

@@ -1,11 +1,15 @@
 package app.velin.feature.mail.mailbox
 
+import app.velin.core.domain.AccountId
 import app.velin.core.domain.Failure
+import app.velin.core.domain.FolderId
 import app.velin.core.domain.FolderKind
 import app.velin.core.domain.MailId
 import app.velin.core.domain.MailPage
 import app.velin.core.domain.MailReportType
+import app.velin.core.domain.MailRepository
 import app.velin.core.domain.Outcome
+import app.velin.core.domain.SyncState
 import app.velin.feature.mail.FakeMailRepo
 import app.velin.feature.mail.FakeMailbox
 import app.velin.feature.mail.eid
@@ -14,14 +18,18 @@ import app.velin.feature.mail.label
 import app.velin.feature.mail.summary
 import app.velin.feature.mail.model.toUi
 import app.velin.feature.mail.testAccount
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -56,6 +64,38 @@ class MailboxViewModelTest {
         assertEquals(listOf("mails/m1", "mails/m2"), vm.state.value.mails.map { it.id })
         assertFalse(vm.state.value.loading)
         assertEquals("folders/inbox", vm.folderPane.value.selectedId)
+    }
+
+    @Test
+    fun resumedMailboxKeepsItsPageWhileSyncWaitsForData() = runTest {
+        val resumedPage = CompletableDeferred<MailPage>()
+        var subscriptions = 0
+        val restartingRepo = object : MailRepository by repo {
+            override fun messages(account: AccountId, folder: FolderId) =
+                flow {
+                    if (++subscriptions == 1) emit(repo.pages.getValue(folder).value)
+                    else emit(resumedPage.await())
+                }
+        }
+        val vm = MailboxViewModel(testAccount, mailbox, restartingRepo)
+        val first = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        runCurrent()
+        val initialMails = vm.state.value.mails
+        assertEquals(2, initialMails.size)
+        first.cancel()
+        advanceTimeBy(11_000)
+        mailbox.sync.value = SyncState.Syncing
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        runCurrent()
+        assertEquals(2, subscriptions)
+        assertTrue(vm.state.value.refreshing)
+        assertFalse(vm.state.value.loading)
+        assertEquals(initialMails, vm.state.value.mails)
+        resumedPage.complete(MailPage(listOf(summary("updated")), null))
+        mailbox.sync.value = SyncState.Idle
+        runCurrent()
+        assertFalse(vm.state.value.refreshing)
+        assertEquals(listOf("mails/updated"), vm.state.value.mails.map { it.id })
     }
 
     @Test

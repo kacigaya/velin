@@ -44,7 +44,7 @@ class MailboxNewMailTest {
     @Test
     fun aNewMailKeepsTheReadingPositionFurtherDown() {
         show()
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(15)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(14)
         arrive()
         compose.onNodeWithContentDescription("Just arrived", substring = true).assertIsNotDisplayed()
         compose.onNodeWithContentDescription("Older 14", substring = true).assertIsDisplayed()
