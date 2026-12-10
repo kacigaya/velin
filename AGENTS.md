@@ -36,7 +36,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 
 ## Architecture
 
-See [architecture](docs/architecture.md). Dependency direction: `feature → domain ← data → (sdk, network)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces by hand, with no DI framework.
+See [architecture](docs/architecture.md). Dependency direction: `feature → domain ← data → (sdk, network, html)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces by hand, with no DI framework.
 
 ## Rules
 

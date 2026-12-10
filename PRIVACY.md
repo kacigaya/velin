@@ -44,7 +44,7 @@ Android backup and device transfer are off for all app data.
 
 ## Logs
 
-Velin writes no mail content, addresses, URLs, or tokens to the Android log.
+The Kotlin code of Velin writes nothing to the Android log. The bundled Tuta SDK writes some status and error messages to the Android log, with the tag `TutaSDK`. For example, it logs an error when it cannot check the key of a mail sender.
 
 ## Website
 
