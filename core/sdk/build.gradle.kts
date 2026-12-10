@@ -4,7 +4,11 @@ import java.security.MessageDigest
 plugins { alias(libs.plugins.android.library) }
 android {
     namespace = "app.velin.core.sdk"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     buildFeatures { buildConfig = true }
     defaultConfig {
         minSdk = 26

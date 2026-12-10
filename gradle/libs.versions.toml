@@ -1,11 +1,8 @@
 [versions]
 okhttp = "5.5.1"
-agp = "9.5.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
-# Pinned above the BOM (1.4.0): Expressive APIs (MaterialExpressiveTheme, LoadingIndicator,
-# FloatingToolbar, ButtonGroup, AppBarWithSearch) ship in 1.5. Drop the pin when the BOM has 1.5 stable.
-material3 = "1.5.0-rc01"
+composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 navigation3 = "1.2.1"
@@ -36,11 +33,11 @@ androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive" }
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout" }
 androidx-compose-material3-adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3" }
-androidx-compose-material3-adaptive-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3" }
+androidx-compose-material3-adaptive-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

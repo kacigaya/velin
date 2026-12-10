@@ -74,7 +74,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 <details>
 <summary><b>Technical specifications</b></summary>
 
-- **Core platform**: Kotlin 2.4.21, AGP 9.5.1, Gradle 9.9.0, JDK 21. Compile SDK 37, target SDK 36, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
+- **Core platform**: Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, target SDK 37, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
 - **UI & design**: Jetpack Compose with `MaterialExpressiveTheme`, Navigation 3, and adaptive list-detail layouts from `androidx.compose.material3.adaptive`. Dynamic color on Android 12 and later, and a tonal palette from seed `#3D5A98` below that. Google Sans Flex ships with the app, with the roundness axis set to 100.
 - **Cryptography**: the Tuta Rust SDK, pinned to a published Tuta release, built as an AAR with UniFFI Kotlin bindings. It does the entity cryptography and the key derivation. Session credentials go to the Android Keystore.
 - **Networking**: OkHttp against `https://app.tuta.com`, with the client version headers the server requires. A WebSocket event bus carries change events for sync.

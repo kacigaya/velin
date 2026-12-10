@@ -61,7 +61,7 @@ The app font is Google Sans Flex. It is bundled unmodified in `core/designsystem
 
 ## Android checks
 
-CI uses JDK 21, the Gradle 9.9.0 wrapper, and Android SDK platform 37.0. From the repo root, run:
+CI uses JDK 21, the Gradle 9.9.2 wrapper, and Android SDK platform 37.2. From the repo root, run:
 
 ```sh
 ./gradlew testDebugUnitTest :core:domain:test :core:html:test --console=plain

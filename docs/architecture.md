@@ -64,7 +64,7 @@ HTML sanitizing belongs to the data layer. Upstream uses DOMPurify in TypeScript
 
 ## Library versions
 
-Versions live in `gradle/libs.versions.toml`. `material3` is pinned to `1.5.0-rc01`, above the Compose BOM, because the Expressive components ship in 1.5. Remove the pin when the BOM includes 1.5 stable.
+Versions live in `gradle/libs.versions.toml`. The Compose BOM sets `material3` (1.5.0), which has the Expressive components.
 
 ## Build host notes
 

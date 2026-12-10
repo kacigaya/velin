@@ -1,7 +1,11 @@
 plugins { alias(libs.plugins.android.library) }
 android {
     namespace = "app.velin.core.data"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig { minSdk = 26 }
     testOptions.unitTests.all {
         it.jvmArgs("--add-exports", "java.base/jdk.internal.ref=ALL-UNNAMED")
