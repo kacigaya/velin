@@ -15,7 +15,7 @@ dependencies {
     api(project(":core:domain"))
     implementation(project(":core:html"))
     implementation(project(":core:network"))
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }

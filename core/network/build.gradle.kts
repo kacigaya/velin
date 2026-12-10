@@ -11,7 +11,7 @@ android {
 dependencies {
     implementation(libs.okhttp)
     api(project(":core:sdk"))
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
