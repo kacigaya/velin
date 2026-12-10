@@ -15,6 +15,8 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      CERT_SHA256: 88af28fd3dd0bf3c7b34646820777acb3281592788b4e702be6f9454ef43a484
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +63,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           apk=app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          digest="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          [ "$digest" = "$CERT_SHA256" ] || { echo "$apk is not signed with the release key" >&2; exit 1; }
           mkdir -p dist
           cp "$apk" "dist/velin-$TAG.apk"
           (cd dist && sha256sum "velin-$TAG.apk" > SHA256SUMS)

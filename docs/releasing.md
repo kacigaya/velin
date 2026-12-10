@@ -29,6 +29,8 @@ The signing key identifies Velin to Android. Every update must use the same key.
    | `VELIN_KEY_ALIAS` | `velin` |
    | `VELIN_KEY_PASSWORD` | Key password |
 
+`CERT_SHA256` in `.github/workflows/release.yml` pins the SHA-256 digest of the signing certificate. If you make a new key, set `CERT_SHA256` to the digest that `apksigner verify --print-certs` prints for an APK signed with it.
+
 Never commit the keystore. `.gitignore` excludes `*.jks`, `*.keystore` and `*.p12`.
 
 ## Make a release
@@ -48,7 +50,7 @@ The tag must be `v<versionName>` or `v<versionName>-<suffix>`. A tag with a suff
 
 1. Checks the tag against `versionName`, and checks that `CHANGELOG.md` has a section for the tag.
 2. Builds the native Tuta SDK from the pinned release and runs all tests.
-3. Builds and signs the release APK, then verifies the signature.
+3. Builds and signs the release APK, then verifies the signature. The signer certificate SHA-256 must equal `CERT_SHA256` in `release.yml`.
 4. Publishes `velin-<tag>.apk` and `SHA256SUMS` to a GitHub release.
 
 ## Build time
