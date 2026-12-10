@@ -6,12 +6,16 @@ plugins {
 
 android {
     namespace = "app.velin"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "app.velin"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 14
         versionName = "0.9.0"
         // The Tuta SDK is built for these ABIs only. JNA ships more; without this filter
@@ -44,6 +48,10 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        baseline = file("lint-baseline.xml")
     }
 
     testOptions {

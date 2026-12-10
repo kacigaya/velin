@@ -216,7 +216,7 @@ own enabled address. Do not use another account, a contact, or an external addre
 6. `tools/backend/build-sdk.sh`: apply the new overlay before native builds.
 7. `tools/backend/vectors/{drafts.ts,sends.ts,sends.json,run.mjs,README.md}`:
    shared seeded randomizer, release-generated fixtures, and regeneration steps.
-8. `docs/ROADMAP.md`, `M6-DETAILS.md`, `DRAFT-ENCRYPTION.md`, this report, and
+8. `ROADMAP.md`, `M6-DETAILS.md`, `DRAFT-ENCRYPTION.md`, this report, and
    `m6b-artifacts.sha256`: scope, evidence, verification, and final native hashes.
 
 No app, feature, or design-system file changed. The UI owner must call

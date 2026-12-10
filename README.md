@@ -6,7 +6,7 @@
 
 <a href="https://github.com/kacigaya/velin/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-download.svg"><img src="assets/readme/light/btn-download.svg" alt="Download APK"></picture></a>
 <a href="https://kacigaya.github.io/velin/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-website.svg"><img src="assets/readme/light/btn-website.svg" alt="Website"></picture></a>
-<a href="docs/ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-roadmap.svg"><img src="assets/readme/light/btn-roadmap.svg" alt="Roadmap"></picture></a>
+<a href="ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-roadmap.svg"><img src="assets/readme/light/btn-roadmap.svg" alt="Roadmap"></picture></a>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-analytics.svg"><img src="assets/readme/light/badge-analytics.svg" alt="No analytics"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-e2ee.svg"><img src="assets/readme/light/badge-e2ee.svg" alt="End-to-end encryption"></picture>
@@ -43,7 +43,7 @@
 
 </details>
 
-Velin is alpha software. It has no new-mail notification yet, and it cannot send to addresses outside Tuta. See the [roadmap](docs/ROADMAP.md) for what works now and what comes next.
+Velin is alpha software. It has no new-mail notification yet, and it cannot send to addresses outside Tuta. See the [roadmap](ROADMAP.md) for what works now and what comes next.
 
 > [!NOTE]
 > Velin is an independent open-source project. It is not affiliated with, endorsed by, or connected to Tuta GmbH.
@@ -74,7 +74,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 <details>
 <summary><b>Technical specifications</b></summary>
 
-- **Core platform**: Kotlin 2.4.21, AGP 9.5.1, Gradle 9.9.0, JDK 21. Compile SDK 37, target SDK 36, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
+- **Core platform**: Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, target SDK 37, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
 - **UI & design**: Jetpack Compose with `MaterialExpressiveTheme`, Navigation 3, and adaptive list-detail layouts from `androidx.compose.material3.adaptive`. Dynamic color on Android 12 and later, and a tonal palette from seed `#3D5A98` below that. Google Sans Flex ships with the app, with the roundness axis set to 100.
 - **Cryptography**: the Tuta Rust SDK, pinned to a published Tuta release, built as an AAR with UniFFI Kotlin bindings. It does the entity cryptography and the key derivation. Session credentials go to the Android Keystore.
 - **Networking**: OkHttp against `https://app.tuta.com`, with the client version headers the server requires. A WebSocket event bus carries change events for sync.
@@ -101,11 +101,11 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 `feature` depends on `core:domain`. `core:data` implements it, and reaches `core:sdk`, `core:network`, and `core:html`. A UI module never touches a raw Tuta entity or a crypto primitive.
 
-- CI: [ci.yml](.github/workflows/ci.yml) runs the tests and the debug build on each push to `main` and on each pull request. It keeps `velin-debug-apk` for 14 days. That APK is debug-signed, so a later build can need a reinstall.
-- Release: a `vX.Y.Z` tag must match `versionName` in [app/build.gradle.kts](app/build.gradle.kts). [release.yml](.github/workflows/release.yml) builds the signed APK from the `VELIN_KEYSTORE_BASE64`, `VELIN_KEYSTORE_PASSWORD`, `VELIN_KEY_ALIAS`, and `VELIN_KEY_PASSWORD` secrets. It verifies the signature, then publishes `velin-vX.Y.Z.apk` and `SHA256SUMS`. Notes come from `docs/releases/<tag>.md`. A tag with a hyphen becomes a pre-release. See [RELEASING.md](docs/RELEASING.md).
+- CI: [ci.yml](.github/workflows/ci.yml) runs the tests, Android Lint, and the debug build on each push to `main` and on each pull request. It keeps `velin-debug-apk` for 14 days. That APK is debug-signed, so a later build can need a reinstall.
+- Release: a `vX.Y.Z` tag must match `versionName` in [app/build.gradle.kts](app/build.gradle.kts). [CHANGELOG.md](CHANGELOG.md) must have a `## X.Y.Z` section for the tag. [release.yml](.github/workflows/release.yml) builds the signed APK from the `VELIN_KEYSTORE_BASE64`, `VELIN_KEYSTORE_PASSWORD`, `VELIN_KEY_ALIAS`, and `VELIN_KEY_PASSWORD` secrets. It verifies the signature, then publishes `velin-vX.Y.Z.apk` and `SHA256SUMS`. Notes come from `docs/releases/<tag>.md`. A tag with a hyphen becomes a pre-release. See [releasing.md](docs/releasing.md).
 - Native SDK: [tools/backend/build-sdk.sh](tools/backend/build-sdk.sh) builds the Rust AAR from the pinned commit. See [NATIVE-BUILD.md](docs/backend/NATIVE-BUILD.md).
 - Website: `site/` is a static Next.js export that links the newest release. [pages.yml](.github/workflows/pages.yml) deploys it to GitHub Pages.
-- Docs: [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [device testing](docs/DEVICE-TESTING.md), [backend research](docs/research/backend-feasibility.md).
+- Docs: [architecture](docs/architecture.md), [roadmap](ROADMAP.md), [device testing](docs/device-testing.md), [backend research](docs/research/backend-feasibility.md).
 
 </details>
 

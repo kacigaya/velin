@@ -26,7 +26,7 @@ The official Android app is a WebView shell around the TypeScript client. Its na
 | `:core:network` | Backend | HTTP, required headers, WebSocket event bus, protocol errors. |
 | `:core:database` | Backend | Planned for M8: SQLCipher with a search index. Until then, `:core:data` keeps one encrypted file per account with sync cursors ([M4-SYNC.md](backend/M4-SYNC.md)). |
 | `:core:data` | Backend | Repository implementations, mail workflows, offline reconciliation, search. |
-| `:core:notifications` | Backend | SSE connection, background lifecycle, notification data. |
+| `:core:notifications` | Backend | Planned for M7: SSE connection, background lifecycle, notification data. |
 
 Dependency direction: `feature → domain ← data → (sdk, network, database)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces.
 
@@ -64,7 +64,7 @@ HTML sanitizing belongs to the data layer. Upstream uses DOMPurify in TypeScript
 
 ## Library versions
 
-Versions live in `gradle/libs.versions.toml`. `material3` is pinned to `1.5.0-rc01`, above the Compose BOM, because the Expressive components ship in 1.5. Remove the pin when the BOM includes 1.5 stable.
+Versions live in `gradle/libs.versions.toml`. The Compose BOM sets `material3` (1.5.0), which has the Expressive components.
 
 ## Build host notes
 

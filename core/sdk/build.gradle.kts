@@ -4,7 +4,11 @@ import java.security.MessageDigest
 plugins { alias(libs.plugins.android.library) }
 android {
     namespace = "app.velin.core.sdk"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     buildFeatures { buildConfig = true }
     defaultConfig {
         minSdk = 26
@@ -17,11 +21,17 @@ android {
     }
 }
 dependencies {
-    compileOnly("androidx.annotation:annotation:1.9.1")
-    implementation("net.java.dev.jna:jna:5.18.0@aar")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    compileOnly(libs.androidx.annotation)
+    implementation(libs.jna) {
+        artifact { type = "aar" }
+        isTransitive = false
+    }
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
-    testRuntimeOnly("net.java.dev.jna:jna:5.18.0@jar")
+    testRuntimeOnly(libs.jna) {
+        artifact { type = "jar" }
+        isTransitive = false
+    }
 }
 val checkUpstreamPin = tasks.register<Exec>("checkUpstreamPin") {
     commandLine("python3", rootProject.file("tools/backend/check-pin.py"), file("build/native/source"))

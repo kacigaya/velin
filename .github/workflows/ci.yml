@@ -28,6 +28,9 @@ jobs:
       - name: Test
         run: ./gradlew testDebugUnitTest :core:domain:test :core:html:test --console=plain
 
+      - name: Lint
+        run: ./gradlew lintDebug --console=plain
+
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --console=plain
 
