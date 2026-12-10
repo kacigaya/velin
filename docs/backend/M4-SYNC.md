@@ -45,7 +45,7 @@ When a saved account resumes without network and has saved mail, the account bec
 
 ## Live checks
 
-These checks ran on Android 15 in a container, against production, on 2026-11-12. [DEVICE-TESTING.md](../DEVICE-TESTING.md) shows how to take the app offline.
+These checks ran on Android 15 in a container, against production, on 2026-11-12. [device-testing.md](../device-testing.md) shows how to take the app offline.
 
 1. Cold start without network shows the saved folders and inbox with the offline banner. A mail opened before shows its body. A mail never opened shows the offline error.
 2. The first connect had no cursors, so the server sent no replay. A read-state change then sent two batches, and the cursor was saved.

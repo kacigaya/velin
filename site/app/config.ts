@@ -82,7 +82,7 @@ export const site: SiteConfig = {
     ],
     aside: [
       "Velin is alpha software. It has no new-mail notifications yet. Do not use it as your main mail app yet. See the ",
-      { text: "roadmap", href: "file:docs/ROADMAP.md" },
+      { text: "roadmap", href: "file:ROADMAP.md" },
       " for what works now.",
     ],
   },
@@ -95,7 +95,7 @@ export const site: SiteConfig = {
     license: ["Velin is free software under the ", { text: "GNU General Public License, version 3", href: "file:LICENSE" }, "."],
     links: [
       { text: "Source code", href: "repo:" },
-      { text: "Roadmap", href: "file:docs/ROADMAP.md" },
+      { text: "Roadmap", href: "file:ROADMAP.md" },
       { text: "All releases", href: "repo:releases" },
     ],
     credits: [

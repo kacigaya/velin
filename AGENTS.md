@@ -78,10 +78,10 @@ The sign-in screenshots are in `feature/auth/build/outputs/roborazzi/`. The shel
 On the arm64 development host, the Android SDK is in `~/android-sdk`.
 The Android 15 redroid test device is at `127.0.0.1:5555`. Set
 `QEMU_LD_PREFIX=~/android-sdk/x86_64-root` to run the SDK's x86-64 ADB.
-See [Device testing](docs/DEVICE-TESTING.md) for commands.
+See [Device testing](docs/device-testing.md) for commands.
 
 ## Android release
 
-Follow [Releasing Velin](docs/RELEASING.md). Wait for CI on `main` to pass before
+Follow [Releasing Velin](docs/releasing.md). Wait for CI on `main` to pass before
 pushing the version tag. The Release workflow publishes the signed APK and
 `SHA256SUMS` to GitHub Releases. GitHub Pages rebuilds from that release.

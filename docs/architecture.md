@@ -26,7 +26,7 @@ The official Android app is a WebView shell around the TypeScript client. Its na
 | `:core:network` | Backend | HTTP, required headers, WebSocket event bus, protocol errors. |
 | `:core:database` | Backend | Planned for M8: SQLCipher with a search index. Until then, `:core:data` keeps one encrypted file per account with sync cursors ([M4-SYNC.md](backend/M4-SYNC.md)). |
 | `:core:data` | Backend | Repository implementations, mail workflows, offline reconciliation, search. |
-| `:core:notifications` | Backend | SSE connection, background lifecycle, notification data. |
+| `:core:notifications` | Backend | Planned for M7: SSE connection, background lifecycle, notification data. |
 
 Dependency direction: `feature → domain ← data → (sdk, network, database)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces.
 
