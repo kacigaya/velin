@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       # A tag must match the app version: v0.1.0 or a pre-release such as v0.1.0-alpha.
-      - name: Check tag against versionName
+      - name: Check tag against versionName and CHANGELOG
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -31,6 +31,8 @@ jobs:
             "v$version"|"v$version"-*) echo "Releasing $TAG (versionName $version)" ;;
             *) echo "Tag $TAG does not match versionName $version" >&2; exit 1 ;;
           esac
+          awk -v v="## ${TAG#v}" '$0 == v {f = 1; next} /^## / {if (f) exit} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no section for ${TAG#v}" >&2; exit 1; }
 
       - name: Set up build
         uses: ./.github/actions/setup-build
