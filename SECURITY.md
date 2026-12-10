@@ -6,11 +6,10 @@ Security fixes go into the newest release and `main`. Velin is alpha software, s
 
 ## Report a vulnerability
 
-1. Open an [issue](https://github.com/kacigaya/velin/issues/new) that asks for a private channel to report a security problem.
-2. Do not put details or an exploit in that public issue.
-3. When the private channel is ready, send the app version or commit, the Android version, the affected feature, and the impact.
-4. Give the smallest steps that reproduce the problem.
-5. Remove mail content, mail addresses, passwords, session tokens, and signing keys from the report.
+1. Use GitHub's [private vulnerability report form](https://github.com/kacigaya/velin/security/advisories/new). Do not open a public issue for a security problem.
+2. Include the app version or commit, the Android version, the affected feature, and the impact.
+3. Give the smallest steps that reproduce the problem.
+4. Remove mail content, mail addresses, passwords, session tokens, and signing keys from the report.
 
 There is no fixed response time or fix deadline. Keep the details private while the maintainer prepares a fix.
 
