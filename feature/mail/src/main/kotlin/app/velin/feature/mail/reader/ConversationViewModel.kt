@@ -38,6 +38,8 @@ sealed interface ConversationEffect {
     data class OpenLink(val uri: android.net.Uri) : ConversationEffect
     /** A downloaded attachment. [mimeType] comes from the sender; the app checks it before use. */
     data class OpenAttachment(val file: java.io.File, val mimeType: String) : ConversationEffect
+    /** The host asks where to save the downloaded [file], then copies it there. */
+    data class SaveAttachment(val file: java.io.File, val name: String) : ConversationEffect
     data object PickFolder : ConversationEffect
     data object PickLabels : ConversationEffect
     data class ActionFailed(val failure: Failure) : ConversationEffect
@@ -109,6 +111,12 @@ class ConversationViewModel(
             is ConversationEvent.OpenAttachment -> viewModelScope.launch {
                 when (val file = mail.downloadAttachment(account.id, AttachmentId(entityIdOf(event.attachment.id)))) {
                     is Outcome.Success -> effectChannel.send(ConversationEffect.OpenAttachment(file.value, event.attachment.mimeType))
+                    is Outcome.Failed -> effectChannel.send(ConversationEffect.ActionFailed(file.failure))
+                }
+            }
+            is ConversationEvent.SaveAttachment -> viewModelScope.launch {
+                when (val file = mail.downloadAttachment(account.id, AttachmentId(entityIdOf(event.attachment.id)))) {
+                    is Outcome.Success -> effectChannel.send(ConversationEffect.SaveAttachment(file.value, event.attachment.name))
                     is Outcome.Failed -> effectChannel.send(ConversationEffect.ActionFailed(file.failure))
                 }
             }

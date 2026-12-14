@@ -13,8 +13,6 @@
     <string name="settings">Settings</string>
 
     <!-- Mailbox -->
-    <string name="mailbox_search_hint">Search mail</string>
-    <string name="mailbox_search_in">Search in %1$s</string>
     <string name="mailbox_open_folders">Open folders</string>
     <string name="mailbox_compose">Compose</string>
     <string name="mailbox_account">Account %1$s</string>
@@ -27,11 +25,15 @@
     <string name="mailbox_select_mail">Select mail</string>
     <string name="mailbox_deselect_mail">Deselect mail</string>
     <string name="folders_close">Close folders</string>
-    <plurals name="mailbox_unread_count">
-        <item quantity="one">%d unread</item>
-        <item quantity="other">%d unread</item>
-    </plurals>
+    <string name="mailbox_filter_unread">Unread</string>
+    <string name="mailbox_filter_attachments">Attachments</string>
+    <string name="mailbox_filter_empty_body">No mail in this folder matches the filters.</string>
     <string name="reader_open_attachment">Open %1$s</string>
+    <string name="reader_save_attachment">Save %1$s</string>
+    <plurals name="reader_attachment_count">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
     <string name="composer_sending">Sending mail</string>
     <string name="mailbox_today">Today</string>
     <string name="mailbox_yesterday">Yesterday</string>
@@ -81,7 +83,9 @@
     <!-- Composer -->
     <string name="composer_close">Save draft and close</string>
     <string name="composer_attach">Attach files</string>
-    <string name="composer_confidential">End-to-end encryption</string>
+    <string name="composer_confidential">Confidential</string>
+    <string name="composer_confidential_on">Encrypted end to end</string>
+    <string name="composer_confidential_off">Not encrypted</string>
     <string name="composer_send">Send</string>
     <string name="composer_sent">Mail sent</string>
     <string name="reader_no_viewer">No app on this device can open this file</string>
@@ -94,12 +98,15 @@
     <string name="composer_to">To</string>
     <string name="composer_cc">Cc</string>
     <string name="composer_bcc">Bcc</string>
-    <string name="composer_show_cc_bcc">Show Cc and Bcc</string>
+    <string name="composer_add_cc">Add Cc</string>
+    <string name="composer_add_bcc">Add Bcc</string>
+    <string name="composer_add_recipient">Add %1$s recipient</string>
     <string name="composer_subject">Subject</string>
     <string name="composer_body">Write your mail</string>
     <string name="composer_remove_recipient">Remove %1$s</string>
     <string name="composer_remove_attachment">Remove %1$s</string>
-    <string name="composer_external_password_info">Recipients without a Tuta address open this mail with a password. Share it with them another way, not by mail.</string>
+    <string name="composer_external_password_help">This address is not a Tuta address. Share the password another way, not by mail.</string>
+    <string name="composer_show_password">Show password</string>
     <string name="composer_password_for">Password for %1$s</string>
     <string name="composer_resolving">Checking address</string>
     <string name="composer_key_changed">Encryption key changed</string>

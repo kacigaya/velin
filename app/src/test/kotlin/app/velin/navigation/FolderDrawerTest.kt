@@ -2,6 +2,8 @@ package app.velin.navigation
 
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -40,7 +42,7 @@ class FolderDrawerTest {
         advance(50) // The drawer is still opening.
         compose.onNodeWithText("Archive").performSemanticsAction(SemanticsActions.OnClick)
         advance(1_000)
-        compose.onNodeWithText("Search in Archive").assertIsDisplayed()
+        compose.onNode(hasText("Archive") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Inbox").assertIsNotDisplayed()
 
         compose.onNodeWithContentDescription("Open folders").performClick()

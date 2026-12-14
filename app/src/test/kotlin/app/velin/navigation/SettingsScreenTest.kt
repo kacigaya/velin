@@ -13,6 +13,14 @@ import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
 import app.velin.core.domain.ElementId
+import app.velin.settings.Appearance
+import app.velin.settings.ThemeMode
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,17 +39,23 @@ class SettingsScreenTest {
     fun systemSettingsActionsAndSignOutConfirmation() {
         var display = 0
         var accessibility = 0
+        var about = 0
         var signOut = 0
         compose.setContent {
             VelinTheme(dynamicColor = false) {
-                SettingsScreen(account, false, SnackbarHostState(), {}, { display++ }, { accessibility++ }, { signOut++ })
+                SettingsScreen(
+                    account, false, SnackbarHostState(), Appearance(), {}, {}, { about++ },
+                    { display++ }, { accessibility++ }, { signOut++ },
+                )
             }
         }
-        compose.onNodeWithText("Appearance").performClick()
-        compose.onNodeWithText("Contrast").performClick()
-        compose.onNodeWithText("Accessibility").performClick()
+        compose.onNodeWithText("Display and text size").performClick()
+        compose.onNodeWithText("Contrast and accessibility").performClick()
+        compose.onNodeWithText("Remote images").assertHasNoClickAction()
+        compose.onNodeWithText("About Velin").performScrollTo().performClick()
         assertEquals(1, display)
-        assertEquals(2, accessibility)
+        assertEquals(1, accessibility)
+        assertEquals(1, about)
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
         compose.onNodeWithText("Sign out?").assertIsDisplayed()
         assertEquals(0, signOut)
@@ -54,6 +68,23 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun themeAndWallpaperColorsChangeTheAppearance() {
+        var appearance by mutableStateOf(Appearance())
+        compose.setContent {
+            VelinTheme(dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), appearance, { appearance = it }, {}, {}, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("System").assertIsOn()
+        compose.onNodeWithText("Dark").performClick()
+        assertEquals(ThemeMode.Dark, appearance.theme)
+        compose.onNodeWithText("Dark").assertIsOn()
+        compose.onNodeWithText("System").assertIsOff()
+        compose.onNodeWithText("Wallpaper colors").performClick()
+        assertEquals(Appearance(ThemeMode.Dark, wallpaperColors = false), appearance)
+    }
+
+    @Test
     fun light() = capture(false)
 
     @Test
@@ -62,9 +93,17 @@ class SettingsScreenTest {
     private fun capture(dark: Boolean) {
         compose.setContent {
             VelinTheme(darkTheme = dark, dynamicColor = false) {
-                SettingsScreen(account, false, SnackbarHostState(), {}, {}, {}, {})
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {})
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_${if (dark) "dark" else "light"}.png")
+    }
+
+    @Test
+    fun about() {
+        compose.setContent {
+            VelinTheme(dynamicColor = false) { AboutScreen({}, {}) }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/about_light.png")
     }
 }

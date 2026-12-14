@@ -4,7 +4,23 @@ import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,8 +50,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -49,7 +63,6 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -214,7 +227,19 @@ fun ComposerScreen(
     snackbarHostState: SnackbarHostState? = null,
     containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
-    var showCcBcc by rememberSaveable { mutableStateOf(state.cc.isNotEmpty() || state.bcc.isNotEmpty()) }
+    var ccRequested by rememberSaveable { mutableStateOf(false) }
+    var bccRequested by rememberSaveable { mutableStateOf(false) }
+    var focusField by remember { mutableStateOf<RecipientField?>(null) }
+    val showCc = ccRequested || state.cc.isNotEmpty()
+    val showBcc = bccRequested || state.bcc.isNotEmpty()
+    val addFields: @Composable () -> Unit = {
+        if (!showCc) {
+            AddFieldButton(R.string.composer_cc, R.string.composer_add_cc) { ccRequested = true; focusField = RecipientField.Cc }
+        }
+        if (!showBcc) {
+            AddFieldButton(R.string.composer_bcc, R.string.composer_add_bcc) { bccRequested = true; focusField = RecipientField.Bcc }
+        }
+    }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = containerColor,
@@ -230,22 +255,8 @@ fun ComposerScreen(
                         }
                     },
                     actions = {
-                        val encryptionState = stringResource(
-                            if (state.confidential) R.string.mail_confidential else R.string.reader_not_confidential,
-                        )
                         IconButton(onClick = { onEvent(ComposerEvent.Attach) }) {
                             Icon(painterResource(VelinIcons.AttachFile), stringResource(R.string.composer_attach))
-                        }
-                        FilledTonalIconToggleButton(
-                            checked = state.confidential,
-                            onCheckedChange = { onEvent(ComposerEvent.SetConfidential(it)) },
-                            shapes = IconButtonDefaults.toggleableShapes(),
-                            modifier = Modifier.semantics { stateDescription = encryptionState },
-                        ) {
-                            Icon(
-                                painterResource(if (state.confidential) VelinIcons.Lock else VelinIcons.LockOpen),
-                                stringResource(R.string.composer_confidential),
-                            )
                         }
                         SendSplitButton(state, onEvent, Modifier.padding(end = 8.dp))
                     },
@@ -265,23 +276,26 @@ fun ComposerScreen(
             Column(Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
                 SenderRow(state, onEvent)
                 FieldDivider()
-                RecipientRow(RecipientField.To, state.to, state, onEvent, trailing = {
-                    if (!showCcBcc) {
-                        IconButton(onClick = { showCcBcc = true }) {
-                            Icon(painterResource(VelinIcons.ExpandMore), stringResource(R.string.composer_show_cc_bcc))
-                        }
-                    }
-                })
-                AnimatedVisibility(showCcBcc) {
+                RecipientRow(RecipientField.To, state.to, state, onEvent, trailing = if (!showCc) addFields else ({}))
+                AnimatedVisibility(showCc) {
                     Column {
                         FieldDivider()
-                        RecipientRow(RecipientField.Cc, state.cc, state, onEvent)
+                        RecipientRow(
+                            RecipientField.Cc, state.cc, state, onEvent,
+                            focusOnShow = focusField == RecipientField.Cc,
+                            trailing = addFields,
+                        )
+                    }
+                }
+                AnimatedVisibility(showBcc) {
+                    Column {
                         FieldDivider()
-                        RecipientRow(RecipientField.Bcc, state.bcc, state, onEvent)
+                        RecipientRow(RecipientField.Bcc, state.bcc, state, onEvent, focusOnShow = focusField == RecipientField.Bcc)
                     }
                 }
                 FieldDivider()
-                ExternalPasswords(state, onEvent)
+                EncryptionCard(state, onEvent)
+                FieldDivider()
                 PlainField(
                     state = subject,
                     placeholder = stringResource(R.string.composer_subject),
@@ -385,6 +399,18 @@ private fun SenderRow(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) 
     }
 }
 
+@Composable
+private fun AddFieldButton(@StringRes text: Int, @StringRes description: Int, onClick: () -> Unit) {
+    val label = stringResource(description)
+    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
+        Text(stringResource(text))
+    }
+}
+
+/**
+ * The text input shows only when the row is empty or being edited, so a row of chips stays one line.
+ * A tap on the row opens the input.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecipientRow(
@@ -392,46 +418,74 @@ private fun RecipientRow(
     recipients: List<ComposerRecipientUi>,
     state: ComposerUiState,
     onEvent: (ComposerEvent) -> Unit,
+    focusOnShow: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     val query = rememberTextFieldState()
     var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(focusOnShow) }
+    val focusRequester = remember { FocusRequester() }
     val label = when (field) {
         RecipientField.To -> stringResource(R.string.composer_to)
         RecipientField.Cc -> stringResource(R.string.composer_cc)
         RecipientField.Bcc -> stringResource(R.string.composer_bcc)
     }
+    val addLabel = stringResource(R.string.composer_add_recipient, label)
+    val showInput = recipients.isEmpty() || editing || query.text.isNotEmpty()
+    LaunchedEffect(editing) {
+        if (editing) focusRequester.requestFocus()
+    }
     Column {
         // Top-aligned so the label stays on the first chip line when recipients wrap.
-        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.Top) {
-            FieldLabel(label, Modifier.padding(end = 12.dp, top = 12.dp))
+        Row(
+            Modifier
+                .clickable(onClickLabel = addLabel) {
+                    if (editing) focusRequester.requestFocus() else editing = true
+                }
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            FieldLabel(label, Modifier.padding(end = 12.dp).heightIn(min = 32.dp).wrapContentHeight())
             FlowRow(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 recipients.forEach { item -> RecipientChip(field, item, state.confidential, onEvent) }
-                val removeLast = remember(recipients) { recipients.lastOrNull()?.recipient?.address }
-                TextField(
-                    state = query,
-                    modifier = Modifier
-                        .widthIn(min = 120.dp)
-                        .weight(1f)
-                        .onFocusChanged { focused = it.isFocused }
-                        .onBackspaceWhenEmpty(query) { removeLast?.let { onEvent(ComposerEvent.RemoveRecipient(field, it)) } },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    onKeyboardAction = {
-                        val text = query.text.toString().trim()
-                        if (text.isNotEmpty()) {
-                            onEvent(ComposerEvent.AddRecipient(field, RecipientUi(name = "", address = text)))
-                            query.clearText()
-                        }
-                    },
-                    colors = transparentFieldColors(),
-                )
+                if (showInput) {
+                    val removeLast = remember(recipients) { recipients.lastOrNull()?.recipient?.address }
+                    BasicTextField(
+                        state = query,
+                        modifier = Modifier
+                            .widthIn(min = 120.dp)
+                            .weight(1f)
+                            .height(32.dp)
+                            .wrapContentHeight()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged {
+                                if (it.isFocused) editing = true else if (focused) editing = false
+                                focused = it.isFocused
+                            }
+                            .semantics { contentDescription = label }
+                            .onBackspaceWhenEmpty(query) { removeLast?.let { onEvent(ComposerEvent.RemoveRecipient(field, it)) } },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        onKeyboardAction = {
+                            val text = query.text.toString().trim()
+                            if (text.isNotEmpty()) {
+                                onEvent(ComposerEvent.AddRecipient(field, RecipientUi(name = "", address = text)))
+                                query.clearText()
+                            }
+                        },
+                    )
+                }
             }
-            trailing()
+            Box(Modifier.heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
+            }
         }
         // Suggestions belong to the field being edited only.
         val text = query.text.toString()
@@ -528,32 +582,91 @@ private fun Suggestions(suggestions: List<RecipientUi>, onPick: (RecipientUi) ->
     }
 }
 
-/** Confidential mail to non-Tuta recipients is protected by a password shared out of band. */
+/**
+ * The encryption switch, with the password field for each recipient without a Tuta address. Confidential mail to
+ * them is protected by a password shared out of band.
+ */
 @Composable
-private fun ExternalPasswords(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) {
-    if (!state.confidential) return
-    val external = (state.to + state.cc + state.bcc).filter { it.external && !it.invalid }
-    if (external.isEmpty()) return
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.composer_external_password_info),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        external.forEach { item ->
-            val address = item.recipient.address
-            OutlinedTextField(
-                value = state.externalPasswords[address].orEmpty(),
-                onValueChange = { onEvent(ComposerEvent.SetExternalPassword(address, it)) },
-                label = { Text(stringResource(R.string.composer_password_for, address)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
+private fun EncryptionCard(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val external = if (state.confidential) (state.to + state.cc + state.bcc).filter { it.external && !it.invalid } else emptyList()
+    Surface(
+        color = colors.secondaryContainer,
+        shape = MaterialTheme.shapes.largeIncreased,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .toggleable(
+                        value = state.confidential,
+                        role = Role.Switch,
+                        onValueChange = { onEvent(ComposerEvent.SetConfidential(it)) },
+                    )
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .background(if (state.confidential) colors.primary else colors.surfaceContainerHighest, MaterialTheme.shapes.medium),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(if (state.confidential) VelinIcons.Lock else VelinIcons.LockOpen),
+                        contentDescription = null,
+                        tint = if (state.confidential) colors.onPrimary else colors.onSurfaceVariant,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.composer_confidential), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                    Text(
+                        stringResource(if (state.confidential) R.string.composer_confidential_on else R.string.composer_confidential_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Switch(
+                    checked = state.confidential,
+                    onCheckedChange = null,
+                    thumbContent = if (state.confidential) {
+                        { Icon(painterResource(VelinIcons.Check), contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }
+                    } else null,
+                )
+            }
+            if (external.isNotEmpty()) {
+                // Inner corner 8dp: the card's 20dp corner minus its 12dp padding.
+                Surface(color = colors.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(top = 8.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        external.forEach { item -> PasswordField(item.recipient.address, state.externalPasswords[item.recipient.address].orEmpty(), onEvent) }
+                    }
+                }
+            }
         }
     }
-    FieldDivider()
+}
+
+@Composable
+private fun PasswordField(address: String, password: String, onEvent: (ComposerEvent) -> Unit) {
+    var visible by rememberSaveable(address) { mutableStateOf(false) }
+    val showLabel = stringResource(R.string.composer_show_password)
+    OutlinedTextField(
+        value = password,
+        onValueChange = { onEvent(ComposerEvent.SetExternalPassword(address, it)) },
+        label = { Text(stringResource(R.string.composer_password_for, address), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingText = { Text(stringResource(R.string.composer_external_password_help)) },
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconToggleButton(checked = visible, onCheckedChange = { visible = it }) {
+                Icon(painterResource(VelinIcons.Visibility), showLabel)
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

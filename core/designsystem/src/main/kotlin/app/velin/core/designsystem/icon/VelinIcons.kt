@@ -33,6 +33,7 @@ object VelinIcons {
     @DrawableRes val Forward = R.drawable.ic_forward
     @DrawableRes val Image = R.drawable.ic_image
     @DrawableRes val Inbox = R.drawable.ic_inbox
+    @DrawableRes val Info = R.drawable.ic_info
     @DrawableRes val InboxFilled = R.drawable.ic_inbox_filled
     @DrawableRes val Key = R.drawable.ic_key
     @DrawableRes val Label = R.drawable.ic_label
@@ -50,6 +51,7 @@ object VelinIcons {
     @DrawableRes val Move = R.drawable.ic_drive_file_move
     @DrawableRes val MoveToInbox = R.drawable.ic_move_to_inbox
     @DrawableRes val Notifications = R.drawable.ic_notifications
+    @DrawableRes val OpenInNew = R.drawable.ic_open_in_new
     @DrawableRes val Phishing = R.drawable.ic_gpp_maybe
     @DrawableRes val Reply = R.drawable.ic_reply
     @DrawableRes val ReplyAll = R.drawable.ic_reply_all
@@ -57,7 +59,6 @@ object VelinIcons {
     @DrawableRes val ReportFilled = R.drawable.ic_report_filled
     @DrawableRes val RestoreFromTrash = R.drawable.ic_restore_from_trash
     @DrawableRes val ScheduleSend = R.drawable.ic_schedule_send
-    @DrawableRes val Search = R.drawable.ic_search
     @DrawableRes val SelectAll = R.drawable.ic_select_all
     @DrawableRes val Send = R.drawable.ic_send
     @DrawableRes val SendFilled = R.drawable.ic_send_filled

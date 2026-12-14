@@ -1,6 +1,8 @@
 package app.velin.navigation
 
 import android.os.Looper
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -102,7 +104,7 @@ class PredictiveBackTest {
         input.backCompleted()
         settle()
         compose.onNodeWithText("Projects").assertDoesNotExist()
-        compose.onNodeWithText("Search in Inbox").assertIsDisplayed()
+        compose.onNode(hasText("Inbox") and isHeading()).assertIsDisplayed()
     }
 
     @Test

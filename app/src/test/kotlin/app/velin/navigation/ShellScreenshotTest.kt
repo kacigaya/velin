@@ -3,6 +3,8 @@ package app.velin.navigation
 import android.os.Looper
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -99,7 +101,7 @@ class ShellScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { VelinTheme(dynamicColor = true) { VelinApp(FakeGraph) } }
         settle()
-        compose.onNodeWithText("Search in Inbox").assertIsDisplayed()
+        compose.onNode(hasText("Inbox") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Projects").assertIsNotDisplayed()
         compose.onNodeWithContentDescription("Open folders").performClick()
         settle()
@@ -107,7 +109,7 @@ class ShellScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell_foldable_folders.png")
         compose.onNodeWithText("Projects").performClick()
         settle()
-        compose.onNodeWithText("Search in Projects").assertIsDisplayed()
+        compose.onNode(hasText("Projects") and isHeading()).assertIsDisplayed()
     }
 
     @Test
@@ -133,11 +135,11 @@ class ShellScreenshotTest {
         settle()
         compose.onNodeWithContentDescription("Save draft and close").assertIsDisplayed()
         compose.onNodeWithText("Design review moved to Thursday").assertIsDisplayed()
-        compose.onNodeWithText("Search in Inbox").assertIsNotDisplayed()
+        compose.onNode(hasText("Inbox") and isHeading()).assertIsNotDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell_tablet_reply.png")
         compose.onNodeWithContentDescription("Save draft and close").performClick()
         settle()
-        compose.onNodeWithText("Search in Inbox").assertIsDisplayed()
+        compose.onNode(hasText("Inbox") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Reply").assertIsDisplayed()
     }
 

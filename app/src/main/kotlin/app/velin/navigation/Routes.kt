@@ -18,3 +18,6 @@ data class ComposerRoute(val draftId: String? = null, val respondTo: String? = n
 
 @Serializable
 data object SettingsRoute : NavKey
+
+@Serializable
+data object AboutRoute : NavKey
