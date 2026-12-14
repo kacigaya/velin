@@ -5,6 +5,26 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 ## Unreleased
 
+### Inbox
+
+- The subject gets its own line. Status icons sit beside the time, and labels show on a line below, with their color.
+- Filter the list to unread mail or mail with attachments. The search bar is gone until search works.
+
+### Conversation
+
+- Archive and Delete sit in the reply toolbar, within thumb reach.
+- Attachments show their file type. Save a file with its download button.
+
+### Composer
+
+- One card controls encryption, with a named switch and the password for each address outside Tuta.
+- Cc and Bcc open on request. Recipient rows stay one line until you edit them.
+
+### Settings
+
+- Choose the theme and turn wallpaper colors on or off in the app.
+- Rows that open Android settings say so. About Velin shows the version, the licenses, and the source code.
+
 ## 0.9.0-alpha.2
 
 ### Predictive back

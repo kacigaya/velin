@@ -6,6 +6,7 @@ import app.velin.core.domain.AuthRepository
 import app.velin.core.domain.MailRepository
 import app.velin.core.domain.MailboxRepository
 import app.velin.navigation.AppGraph
+import app.velin.settings.AppearanceStore
 
 /** Owns the single backend instance for the process. */
 class VelinApplication : Application(), AppGraph {
@@ -13,4 +14,5 @@ class VelinApplication : Application(), AppGraph {
     override val auth: AuthRepository get() = backend.auth
     override val mailbox: MailboxRepository get() = backend.mailbox
     override val mail: MailRepository get() = backend.mail
+    val appearance by lazy { AppearanceStore(this) }
 }

@@ -59,6 +59,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.velin.R
+import app.velin.settings.Appearance
+import androidx.core.net.toUri
 import app.velin.core.designsystem.component.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
@@ -97,6 +99,7 @@ import app.velin.feature.mail.reader.ConversationEffect
 import app.velin.feature.mail.reader.ConversationScreen
 import app.velin.feature.mail.reader.ConversationUiState
 import app.velin.feature.mail.reader.ConversationViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,14 +113,14 @@ interface AppGraph {
 }
 
 @Composable
-fun VelinApp(graph: AppGraph) {
+fun VelinApp(graph: AppGraph, appearance: Appearance = Appearance(), onAppearanceChange: (Appearance) -> Unit = {}) {
     val authState by graph.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val mailbox = graph.mailbox
     val mail = graph.mail
     when (val state = authState) {
         null -> Unit // First emission is immediate; nothing to draw before it.
         is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail)
+            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange)
         } else {
             SignedInWithoutMail(state.account, graph.auth)
         }
@@ -131,7 +134,14 @@ fun VelinApp(graph: AppGraph) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepository, mail: MailRepository) {
+private fun MailApp(
+    account: Account,
+    auth: AuthRepository,
+    mailbox: MailboxRepository,
+    mail: MailRepository,
+    appearance: Appearance,
+    onAppearanceChange: (Appearance) -> Unit,
+) {
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
         MailboxViewModel(account, mailbox, mail)
     }
@@ -174,6 +184,8 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
     val tooManyLabels = stringResource(MailR.string.too_many_labels)
     val mailSent = stringResource(MailR.string.composer_sent)
     val noViewer = stringResource(MailR.string.reader_no_viewer)
+    val attachmentSaved = stringResource(R.string.attachment_saved)
+    val attachmentNotSaved = stringResource(R.string.attachment_not_saved)
 
     LaunchedEffect(mailboxViewModel) {
         mailboxViewModel.effects.collect { effect ->
@@ -202,9 +214,8 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                 }
                 is MailboxEffect.ActionFailed -> scope.launch { snackbar.showSnackbar(actionFailed) }
                 MailboxEffect.OpenComposer -> backStack.showComposer(ComposerRoute())
-                // Search and account switching land with their milestones.
-                MailboxEffect.OpenAccount, is MailboxEffect.OpenSearch ->
-                    scope.launch { snackbar.showSnackbar(notAvailable) }
+                // Account switching lands with its milestone.
+                MailboxEffect.OpenAccount -> scope.launch { snackbar.showSnackbar(notAvailable) }
             }
         }
     }
@@ -337,6 +348,16 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                     var pickingFolder by remember { mutableStateOf(false) }
                     var askingSpamReport by remember { mutableStateOf(false) }
                     var askingPhishingReport by remember { mutableStateOf(false) }
+                    var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
+                    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+                        val path = pendingSave ?: return@rememberLauncherForActivityResult
+                        pendingSave = null
+                        if (uri == null) return@rememberLauncherForActivityResult
+                        scope.launch {
+                            val saved = withContext(Dispatchers.IO) { saveAttachment(context.contentResolver, File(path), uri) }
+                            snackbar.showSnackbar(if (saved) attachmentSaved else attachmentNotSaved)
+                        }
+                    }
                     LaunchedEffect(viewModel) {
                         viewModel.effects.collect { effect ->
                             when (effect) {
@@ -352,6 +373,10 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                                 is ConversationEffect.OpenLink -> openLink(context, effect.uri)
                                 is ConversationEffect.OpenAttachment -> if (!openAttachment(context, effect.file, effect.mimeType)) {
                                     scope.launch { snackbar.showSnackbar(noViewer) }
+                                }
+                                is ConversationEffect.SaveAttachment -> {
+                                    pendingSave = effect.file.path
+                                    saver.launch(fileName(effect.name))
                                 }
                                 is ConversationEffect.ActionFailed -> scope.launch { snackbar.showSnackbar(actionFailed) }
                                 else -> scope.launch { snackbar.showSnackbar(notAvailable) }
@@ -482,7 +507,10 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                         account = account,
                         signingOut = signingOut,
                         snackbar = snackbar,
+                        appearance = appearance,
+                        onAppearanceChange = onAppearanceChange,
                         onBack = { backStack.removeLastOrNull() },
+                        onAbout = { if (backStack.lastOrNull() == SettingsRoute) backStack.add(AboutRoute) },
                         onDisplaySettings = { openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS) },
                         onAccessibilitySettings = { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
                         onSignOut = {
@@ -495,6 +523,12 @@ private fun MailApp(account: Account, auth: AuthRepository, mailbox: MailboxRepo
                                 }
                             }
                         },
+                    )
+                }
+                entry<AboutRoute> {
+                    AboutScreen(
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenLink = { openLink(context, it.toUri()) },
                     )
                 }
             },

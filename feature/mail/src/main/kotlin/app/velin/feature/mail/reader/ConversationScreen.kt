@@ -5,7 +5,15 @@ import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,6 +140,7 @@ sealed interface ConversationEvent {
     data class EditDraft(val messageId: String) : ConversationEvent
     data class ShowRemoteContent(val messageId: String) : ConversationEvent
     data class OpenAttachment(val messageId: String, val attachment: AttachmentUi) : ConversationEvent
+    data class SaveAttachment(val messageId: String, val attachment: AttachmentUi) : ConversationEvent
     data class OpenLink(val uri: Uri) : ConversationEvent
     data class RetryBody(val messageId: String) : ConversationEvent
     data class CancelScheduledSend(val messageId: String) : ConversationEvent
@@ -182,57 +191,68 @@ fun ConversationScreen(
             }
         }
     }
-    Scaffold(
-        modifier = modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .nestedScroll(toolbarScrollConnection),
-        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
-        containerColor = containerColor,
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    if (showBack) {
-                        IconButton(onClick = { onEvent(ConversationEvent.Back) }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(painterResource(VelinIcons.ArrowBack), stringResource(R.string.action_back))
+    // The toolbar with Archive and Delete needs about 360dp; below that, Forward moves to the menu.
+    BoxWithConstraints(modifier) {
+        val narrow = maxWidth < NARROW_TOOLBAR_WIDTH
+        Scaffold(
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .nestedScroll(toolbarScrollConnection),
+            snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
+            containerColor = containerColor,
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            topBar = {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        if (showBack) {
+                            IconButton(onClick = { onEvent(ConversationEvent.Back) }, shapes = IconButtonDefaults.shapes()) {
+                                Icon(painterResource(VelinIcons.ArrowBack), stringResource(R.string.action_back))
+                            }
                         }
-                    }
-                },
-                actions = { if (showActions && state is ConversationUiState.Loaded) ConversationActions(state.conversation, onEvent) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).clipToBounds()) {
-            when (state) {
-                ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading))
-                ConversationUiState.NotFound -> StatusMessage(
-                    icon = VelinIcons.Mail,
-                    title = stringResource(R.string.reader_not_found),
+                    },
+                    actions = {
+                        if (showActions && state is ConversationUiState.Loaded) {
+                            val latest = state.conversation.messages.lastOrNull { !it.isDraft }
+                            ConversationActions(state.conversation, latest?.id, narrow, onEvent)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
+                    scrollBehavior = scrollBehavior,
                 )
-                ConversationUiState.Unsupported -> StatusMessage(
-                    icon = VelinIcons.Mail,
-                    title = stringResource(R.string.reader_unsupported),
-                )
-                ConversationUiState.Failed -> StatusMessage(
-                    icon = VelinIcons.CloudOff,
-                    title = stringResource(R.string.reader_failed),
-                )
-                is ConversationUiState.Loaded -> {
-                    val latest = state.conversation.messages.lastOrNull { !it.isDraft }
-                    MessageList(state, listState, onEvent, loadAttachmentImage, showActions, showActions && latest != null)
-                    if (showActions && latest != null) {
-                        ReplyToolbar(
-                            messageId = latest.id,
-                            canReplyAll = latest.to.size + latest.cc.size > 1,
-                            onEvent = onEvent,
-                            scrollBehavior = if (toolbarCanTranslate) toolbarScrollBehavior else null,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .offset(y = -ScreenOffset),
-                        )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).clipToBounds()) {
+                when (state) {
+                    ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading))
+                    ConversationUiState.NotFound -> StatusMessage(
+                        icon = VelinIcons.Mail,
+                        title = stringResource(R.string.reader_not_found),
+                    )
+                    ConversationUiState.Unsupported -> StatusMessage(
+                        icon = VelinIcons.Mail,
+                        title = stringResource(R.string.reader_unsupported),
+                    )
+                    ConversationUiState.Failed -> StatusMessage(
+                        icon = VelinIcons.CloudOff,
+                        title = stringResource(R.string.reader_failed),
+                    )
+                    is ConversationUiState.Loaded -> {
+                        val latest = state.conversation.messages.lastOrNull { !it.isDraft }
+                        MessageList(state, listState, onEvent, loadAttachmentImage, showActions, showActions && latest != null)
+                        if (showActions && latest != null) {
+                            ReplyToolbar(
+                                messageId = latest.id,
+                                canReplyAll = latest.to.size + latest.cc.size > 1,
+                                showForward = !narrow,
+                                canArchive = state.conversation.folderKind != FolderKind.Archive,
+                                onEvent = onEvent,
+                                scrollBehavior = if (toolbarCanTranslate) toolbarScrollBehavior else null,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .offset(y = -ScreenOffset),
+                            )
+                        }
                     }
                 }
             }
@@ -240,27 +260,37 @@ fun ConversationScreen(
     }
 }
 
+/**
+ * Archive and Delete live in the reply toolbar. Without [latestId], a conversation of drafts only, there is no
+ * toolbar, so they show here. When [narrow], Forward moves from the toolbar to the menu.
+ */
 @Composable
-private fun ConversationActions(conversation: ConversationUi, onEvent: (ConversationEvent) -> Unit) {
-    if (conversation.folderKind != FolderKind.Archive) {
-        IconButton(onClick = { onEvent(ConversationEvent.Archive) }, shapes = IconButtonDefaults.shapes()) {
-            Icon(painterResource(VelinIcons.Archive), stringResource(R.string.action_archive))
+private fun ConversationActions(conversation: ConversationUi, latestId: String?, narrow: Boolean, onEvent: (ConversationEvent) -> Unit) {
+    if (latestId == null) {
+        if (conversation.folderKind != FolderKind.Archive) {
+            IconButton(onClick = { onEvent(ConversationEvent.Archive) }, shapes = IconButtonDefaults.shapes()) {
+                Icon(painterResource(VelinIcons.Archive), stringResource(R.string.action_archive))
+            }
         }
-    }
-    IconButton(onClick = { onEvent(ConversationEvent.Trash) }, shapes = IconButtonDefaults.shapes()) {
-        Icon(painterResource(VelinIcons.Delete), stringResource(R.string.action_trash))
+        IconButton(onClick = { onEvent(ConversationEvent.Trash) }, shapes = IconButtonDefaults.shapes()) {
+            Icon(painterResource(VelinIcons.Delete), stringResource(R.string.action_trash))
+        }
     }
     IconButton(onClick = { onEvent(ConversationEvent.MarkUnread) }, shapes = IconButtonDefaults.shapes()) {
         Icon(painterResource(VelinIcons.MarkUnread), stringResource(R.string.action_mark_unread))
     }
     OverflowMenu(
-        listOf(
-            OverflowAction(stringResource(R.string.action_move), VelinIcons.Move) { onEvent(ConversationEvent.Move) },
-            OverflowAction(stringResource(R.string.action_label), VelinIcons.Label) { onEvent(ConversationEvent.Label) },
-            OverflowAction(stringResource(R.string.action_report_spam), VelinIcons.Report) { onEvent(ConversationEvent.ReportSpam) },
-        ) + if (conversation.messages.any { it.phishingReportable }) {
-            listOf(OverflowAction(stringResource(R.string.action_report_phishing), VelinIcons.Warning) { onEvent(ConversationEvent.ReportPhishing) })
-        } else emptyList(),
+        buildList {
+            if (narrow && latestId != null) {
+                add(OverflowAction(stringResource(R.string.action_forward), VelinIcons.Forward) { onEvent(ConversationEvent.Forward(latestId)) })
+            }
+            add(OverflowAction(stringResource(R.string.action_move), VelinIcons.Move) { onEvent(ConversationEvent.Move) })
+            add(OverflowAction(stringResource(R.string.action_label), VelinIcons.Label) { onEvent(ConversationEvent.Label) })
+            add(OverflowAction(stringResource(R.string.action_report_spam), VelinIcons.Report) { onEvent(ConversationEvent.ReportSpam) })
+            if (conversation.messages.any { it.phishingReportable }) {
+                add(OverflowAction(stringResource(R.string.action_report_phishing), VelinIcons.Warning) { onEvent(ConversationEvent.ReportPhishing) })
+            }
+        },
     )
 }
 
@@ -538,20 +568,49 @@ private fun MailBanner(banner: MailBannerUi, messageId: String, onEvent: (Conver
 @Composable
 private fun Attachments(message: MessageUi, onEvent: (ConversationEvent) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val count = message.attachments.size
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        Text(
+            text = pluralStringResource(R.plurals.reader_attachment_count, count, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
         message.attachments.forEachIndexed { index, attachment ->
             val label = stringResource(R.string.reader_open_attachment, attachment.name)
+            val type = fileTypeLabel(attachment)
+            val size = Formatter.formatShortFileSize(context, attachment.sizeBytes)
             SegmentedListItem(
                 onClick = { onEvent(ConversationEvent.OpenAttachment(message.id, attachment)) },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-                shapes = ListItemDefaults.segmentedShapes(index, message.attachments.size),
-                supportingContent = { Text(Formatter.formatShortFileSize(context, attachment.sizeBytes)) },
+                shapes = ListItemDefaults.segmentedShapes(index, count),
+                colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                supportingContent = { Text(if (type == null) size else "$type · $size") },
                 leadingContent = {
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Icon(painterResource(VelinIcons.AttachFile), null, Modifier.padding(8.dp).size(20.dp))
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .background(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.shapes.medium),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (type == null) {
+                            Icon(painterResource(VelinIcons.AttachFile), null, Modifier.size(20.dp), MaterialTheme.colorScheme.onTertiaryContainer)
+                        } else {
+                            Text(
+                                text = type,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 },
-                trailingContent = { Icon(painterResource(VelinIcons.Download), contentDescription = null) },
+                trailingContent = {
+                    FilledTonalIconButton(onClick = { onEvent(ConversationEvent.SaveAttachment(message.id, attachment)) }) {
+                        Icon(painterResource(VelinIcons.Download), stringResource(R.string.reader_save_attachment, attachment.name), Modifier.size(20.dp))
+                    }
+                },
             ) {
                 Text(attachment.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -559,11 +618,17 @@ private fun Attachments(message: MessageUi, onEvent: (ConversationEvent) -> Unit
     }
 }
 
+/** The file extension in capitals, for example "PDF", when it is short enough for the type tile. */
+private fun fileTypeLabel(attachment: AttachmentUi): String? =
+    attachment.name.substringAfterLast('.', "").uppercase().takeIf { it.length in 1..4 && it.all(Char::isLetterOrDigit) }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReplyToolbar(
     messageId: String,
     canReplyAll: Boolean,
+    showForward: Boolean,
+    canArchive: Boolean,
     onEvent: (ConversationEvent) -> Unit,
     scrollBehavior: FloatingToolbarScrollBehavior?,
     modifier: Modifier = Modifier,
@@ -585,10 +650,25 @@ private fun ReplyToolbar(
                 Icon(painterResource(VelinIcons.ReplyAll), stringResource(R.string.action_reply_all))
             }
         }
-        IconButton(onClick = { onEvent(ConversationEvent.Forward(messageId)) }) {
-            Icon(painterResource(VelinIcons.Forward), stringResource(R.string.action_forward))
+        if (showForward) {
+            IconButton(onClick = { onEvent(ConversationEvent.Forward(messageId)) }) {
+                Icon(painterResource(VelinIcons.Forward), stringResource(R.string.action_forward))
+            }
+        }
+        VerticalDivider(
+            modifier = Modifier.height(28.dp).padding(horizontal = 6.dp),
+            color = LocalContentColor.current.copy(alpha = 0.3f),
+        )
+        if (canArchive) {
+            IconButton(onClick = { onEvent(ConversationEvent.Archive) }) {
+                Icon(painterResource(VelinIcons.Archive), stringResource(R.string.action_archive))
+            }
+        }
+        IconButton(onClick = { onEvent(ConversationEvent.Trash) }) {
+            Icon(painterResource(VelinIcons.Delete), stringResource(R.string.action_trash))
         }
     }
 }
 
 private val READING_WIDTH = 840.dp
+private val NARROW_TOOLBAR_WIDTH = 360.dp

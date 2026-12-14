@@ -1,10 +1,13 @@
 package app.velin.navigation
 
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
 
 private val MIME_TYPE = Regex("[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*")
 // The sender sets the type. A mail must not start an app install.
@@ -26,4 +29,13 @@ internal fun openAttachment(context: Context, file: File, mimeType: String): Boo
     } catch (_: ActivityNotFoundException) {
         false
     }
+}
+
+/** Copies a downloaded attachment to [target], a document the user created. Returns false on failure. */
+internal fun saveAttachment(resolver: ContentResolver, file: File, target: Uri): Boolean = try {
+    resolver.openOutputStream(target, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } } != null
+} catch (_: IOException) {
+    false
+} catch (_: SecurityException) {
+    false
 }

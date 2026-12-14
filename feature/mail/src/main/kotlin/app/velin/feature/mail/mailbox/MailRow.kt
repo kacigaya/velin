@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -146,28 +146,27 @@ fun MailRow(
                         )
                     }
                 }
+                StatusIcons(mail)
                 Text(
                     text = date,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (mail.unread) FontWeight.Bold else FontWeight.Normal,
                     color = if (mail.unread) colors.primary else colors.onSurfaceVariant,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = mail.subject.ifBlank { stringResource(R.string.mail_no_subject) },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (mail.unread) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (mail.unread) colors.onSurface else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                mail.labels.firstOrNull()?.let {
-                    LabelChip(it, Modifier.padding(start = 8.dp).widthIn(max = 80.dp), tonal = true)
+            Text(
+                text = mail.subject.ifBlank { stringResource(R.string.mail_no_subject) },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (mail.unread) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (mail.unread) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (mail.labels.isNotEmpty()) {
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    mail.labels.forEach { LabelChip(it, Modifier.weight(1f, fill = false), dot = true) }
                 }
-                StatusIcons(mail)
             }
         }
     }
@@ -223,7 +222,7 @@ private fun SelectableAvatar(mail: MailSummaryUi, selected: Boolean, selectionMo
 private fun StatusIcons(mail: MailSummaryUi) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     val iconModifier = Modifier
-        .padding(start = 4.dp)
+        .padding(start = 6.dp)
         .size(16.dp)
     val replyIcon = when (mail.replyState) {
         ReplyState.None -> null
@@ -235,24 +234,42 @@ private fun StatusIcons(mail: MailSummaryUi) {
     if (mail.hasAttachments) Icon(painterResource(VelinIcons.AttachFile), null, iconModifier, tint)
 }
 
+/** With [dot], the chip is tonal and the label color shows as a dot before the name. */
 @Composable
-internal fun LabelChip(label: LabelUi, modifier: Modifier = Modifier, tonal: Boolean = false) {
-    val (container, content) = if (tonal) {
-        MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurface
-    } else {
-        labelColors(label.colorHex)
+internal fun LabelChip(label: LabelUi, modifier: Modifier = Modifier, dot: Boolean = false) {
+    if (!dot) {
+        val (container, content) = labelColors(label.colorHex)
+        Text(
+            text = label.name,
+            modifier = modifier
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(container)
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        return
     }
-    Text(
-        text = label.name,
+    Row(
         modifier = modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(container)
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = content,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+            .height(24.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).background(labelColors(label.colorHex).first, CircleShape))
+        Text(
+            text = label.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /**

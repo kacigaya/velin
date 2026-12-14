@@ -14,6 +14,7 @@ import app.velin.core.domain.MailReportType
 import app.velin.core.domain.MailRepository
 import app.velin.core.domain.MailboxRepository
 import app.velin.core.domain.Outcome
+import app.velin.core.domain.PageCursor
 import app.velin.core.domain.SyncState
 import app.velin.feature.mail.model.AccountUi
 import app.velin.feature.mail.model.FolderKind
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,7 +49,6 @@ sealed interface MailboxEffect {
     data object OpenComposer : MailboxEffect
     data object OpenFolders : MailboxEffect
     data object OpenAccount : MailboxEffect
-    data class OpenSearch(val query: String) : MailboxEffect
     data class PickFolder(val mailIds: Set<String>) : MailboxEffect
     data class PickLabels(val mailIds: Set<String>) : MailboxEffect
     data class ActionFailed(val failure: Failure) : MailboxEffect
@@ -64,6 +65,13 @@ sealed interface MailboxEffect {
     data class ConfirmSpamReport(val mailIds: Set<String>) : MailboxEffect
 }
 
+private data class SelectionState(
+    val selected: Set<String>,
+    val openMailId: String?,
+    val refreshing: Boolean,
+    val filters: MailFilters,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MailboxViewModel(
     private val account: Account,
@@ -74,6 +82,7 @@ class MailboxViewModel(
     private val selection = MutableStateFlow(persistentSetOf<String>())
     private val openMailId = MutableStateFlow<String?>(null)
     private val refreshing = MutableStateFlow(false)
+    private val filters = MutableStateFlow(MailFilters())
     private val effectChannel = Channel<MailboxEffect>(Channel.BUFFERED)
     val effects: Flow<MailboxEffect> = effectChannel.receiveAsFlow()
 
@@ -111,11 +120,12 @@ class MailboxViewModel(
         currentFolder,
         page,
         mailbox.syncState(account.id),
-        combine(selection, openMailId, refreshing, ::Triple),
-    ) { folder, loadedPage, sync, (selected, open, isRefreshing) ->
+        combine(selection, openMailId, refreshing, filters, ::SelectionState),
+    ) { folder, loadedPage, sync, (selected, open, isRefreshing, filter) ->
         val page = loadedPage?.takeIf { it.first == folder?.id }?.second
-        val mails = page?.mails.orEmpty().map { it.toUi() }.toImmutableList()
+        val mails = page?.mails.orEmpty().map { it.toUi() }.filter(filter::matches).toImmutableList()
         MailboxUiState(
+            filters = filter,
             account = accountUi,
             folder = folder?.toUi(),
             mails = mails,
@@ -127,11 +137,42 @@ class MailboxViewModel(
             selectedIds = selected.filter { id -> mails.any { it.id == id } }.toImmutableSet(),
             openMailId = open,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MailboxUiState(account = accountUi))
+    }.onEach(::fillFilteredList).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MailboxUiState(account = accountUi))
 
     init {
         // Repositories load folders on sync; the first sync happens when the mailbox opens.
         viewModelScope.launch { report(mailbox.sync(account.id)) }
+    }
+
+    private var requestedCursor: PageCursor? = null
+    private var filledPages = 0
+
+    /**
+     * Filters apply to loaded pages, so a filter that leaves few rows loads the next page. It stops when all unread
+     * mail is loaded, and after [MAX_FILLED_PAGES] pages per filter change; scrolling loads the rest.
+     */
+    private fun fillFilteredList(ui: MailboxUiState) {
+        val filters = ui.filters
+        if (!filters.active || ui.loading || !ui.canLoadMore || ui.mails.size >= MIN_FILTERED_ROWS) return
+        if (filters.unread && !filters.attachments && ui.mails.size >= (ui.folder?.unreadCount ?: 0)) return
+        if (filledPages >= MAX_FILLED_PAGES) return
+        val folderId = FolderId(entityIdOf(ui.folder?.id ?: return))
+        val cursor = page.value?.takeIf { it.first == folderId }?.second?.next ?: return
+        if (loadPage(folderId, cursor)) filledPages++
+    }
+
+    /** Loads the page at [cursor] unless that load already runs: the filter fill and scrolling can ask at once. */
+    private fun loadPage(folderId: FolderId, cursor: PageCursor): Boolean {
+        if (cursor == requestedCursor) return false
+        requestedCursor = cursor
+        viewModelScope.launch {
+            try {
+                report(mail.loadMore(account.id, folderId, cursor))
+            } finally {
+                if (requestedCursor == cursor) requestedCursor = null
+            }
+        }
+        return true
     }
 
     private val accountUi get() = AccountUi(account.id.value.value, account.address.name, account.address.address)
@@ -139,6 +180,12 @@ class MailboxViewModel(
     fun selectFolder(folderUiId: String) {
         selectedFolderId.value = FolderId(entityIdOf(folderUiId))
         selection.value = persistentSetOf()
+        setFilters(MailFilters())
+    }
+
+    private fun setFilters(value: MailFilters) {
+        filledPages = 0
+        filters.value = value
     }
 
     fun onEvent(event: MailboxEvent) {
@@ -161,12 +208,13 @@ class MailboxViewModel(
                 val folder = state.value.folder ?: return@launch
                 val folderId = FolderId(entityIdOf(folder.id))
                 val cursor = page.value?.takeIf { it.first == folderId }?.second?.next ?: return@launch
-                report(mail.loadMore(account.id, folderId, cursor))
+                loadPage(folderId, cursor)
             }
             MailboxEvent.Compose -> effectChannel.trySend(MailboxEffect.OpenComposer)
             MailboxEvent.OpenFolders -> effectChannel.trySend(MailboxEffect.OpenFolders)
             MailboxEvent.OpenAccount -> effectChannel.trySend(MailboxEffect.OpenAccount)
-            is MailboxEvent.Search -> effectChannel.trySend(MailboxEffect.OpenSearch(event.query))
+            MailboxEvent.ToggleUnreadFilter -> setFilters(filters.value.copy(unread = !filters.value.unread))
+            MailboxEvent.ToggleAttachmentFilter -> setFilters(filters.value.copy(attachments = !filters.value.attachments))
             is MailboxEvent.Archive -> moveTo(event.mailIds, DomainFolderKind.Archive)
             is MailboxEvent.Trash -> if (inPermanentDeleteFolder()) {
                 effectChannel.trySend(MailboxEffect.ConfirmDelete(event.mailIds))
@@ -297,6 +345,9 @@ class MailboxViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+
+        const val MIN_FILTERED_ROWS = 20
+        const val MAX_FILLED_PAGES = 10
 
         // Upstream limit on labels per mail, enforced again by the repository.
         const val MAX_LABELS_PER_MAIL = 5

@@ -9,6 +9,9 @@ import app.velin.core.domain.MailPage
 import app.velin.core.domain.MailReportType
 import app.velin.core.domain.MailRepository
 import app.velin.core.domain.Outcome
+import app.velin.core.domain.ElementId
+import app.velin.core.domain.PageCursor
+import app.velin.feature.mail.model.toUiId
 import app.velin.core.domain.SyncState
 import app.velin.feature.mail.FakeMailRepo
 import app.velin.feature.mail.FakeMailbox
@@ -249,5 +252,56 @@ class MailboxViewModelTest {
         val vm = viewModel()
         vm.onEvent(MailboxEvent.Archive(setOf("mails/m1")))
         assertEquals(MailboxEffect.ActionFailed(Failure.Offline), vm.effects.first())
+    }
+
+    @Test
+    fun unreadFilterShowsUnreadMailAndResetsWithTheFolder() = runTest {
+        val vm = viewModel()
+        vm.onEvent(MailboxEvent.ToggleUnreadFilter)
+        assertEquals(listOf("mails/m1"), vm.state.value.mails.map { it.id })
+        assertTrue(vm.state.value.filters.unread)
+        vm.selectFolder(archive.id.value.toUiId())
+        vm.selectFolder(inbox.id.value.toUiId())
+        assertFalse(vm.state.value.filters.active)
+        assertEquals(2, vm.state.value.mails.size)
+    }
+
+    @Test
+    fun filterThatLeavesFewRowsLoadsTheNextPageOnceWhileScrollingAsks() = runTest {
+        val cursor = PageCursor(ElementId("next"))
+        pageWith(next = cursor)
+        mailbox.folders.value = listOf(folder("inbox", FolderKind.Inbox, unread = 30), archive, trash)
+        val loads = mutableListOf<PageCursor>()
+        val gate = CompletableDeferred<Outcome<Unit>>()
+        val vm = MailboxViewModel(testAccount, mailbox, pagingRepo(loads, gate))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertTrue(loads.isEmpty())
+        vm.onEvent(MailboxEvent.ToggleUnreadFilter)
+        vm.onEvent(MailboxEvent.LoadMore)
+        assertEquals(listOf(cursor), loads)
+        gate.complete(Outcome.Success(Unit))
+        vm.onEvent(MailboxEvent.LoadMore)
+        assertEquals(listOf(cursor, cursor), loads)
+    }
+
+    @Test
+    fun unreadFilterStopsLoadingWhenAllUnreadMailIsLoaded() = runTest {
+        pageWith(next = PageCursor(ElementId("next")))
+        val loads = mutableListOf<PageCursor>()
+        val vm = MailboxViewModel(testAccount, mailbox, pagingRepo(loads, CompletableDeferred(Outcome.Success(Unit))))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        vm.onEvent(MailboxEvent.ToggleUnreadFilter)
+        assertTrue(loads.isEmpty())
+    }
+
+    private fun pagingRepo(loads: MutableList<PageCursor>, result: CompletableDeferred<Outcome<Unit>>) = object : MailRepository by repo {
+        override suspend fun loadMore(account: AccountId, folder: FolderId, cursor: PageCursor): Outcome<Unit> {
+            loads += cursor
+            return result.await()
+        }
+    }
+
+    private fun pageWith(next: PageCursor?) {
+        repo.pages.getValue(inbox.id).value = MailPage(listOf(summary("m1", unread = true), summary("m2")), next)
     }
 }
