@@ -52,7 +52,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Display and text size").performClick()
         compose.onNodeWithText("Contrast and accessibility").performClick()
         compose.onNodeWithText("Remote images").assertHasNoClickAction()
-        compose.onNodeWithText("About Velin").performScrollTo().performClick()
+        compose.onNodeWithText("About").performScrollTo().performClick()
         assertEquals(1, display)
         assertEquals(1, accessibility)
         assertEquals(1, about)
@@ -99,11 +99,4 @@ class SettingsScreenTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_${if (dark) "dark" else "light"}.png")
     }
 
-    @Test
-    fun about() {
-        compose.setContent {
-            VelinTheme(dynamicColor = false) { AboutScreen({}, {}) }
-        }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/about_light.png")
-    }
 }

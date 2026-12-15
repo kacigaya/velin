@@ -28,20 +28,14 @@
     <string name="about_title">About</string>
     <string name="about_back">Back to settings</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_tagline">A mail app for Tuta accounts</string>
     <string name="about_developer">Developer</string>
     <string name="about_developer_name" translatable="false">Gaya KACI</string>
     <string name="about_developer_summary" translatable="false">github.com/kacigaya</string>
     <string name="about_credits">Credits</string>
     <string name="about_source">Source code</string>
-    <string name="about_source_summary">On GitHub</string>
     <string name="about_source_link" translatable="false">github.com/kacigaya/velin</string>
-    <string name="about_license">License</string>
-    <string name="about_license_summary">GNU General Public License, version 3</string>
     <string name="about_app_license">Velin license</string>
     <string name="about_app_license_summary">GNU GPL 3.0</string>
-    <string name="about_third_party">Third-party licenses</string>
-    <string name="about_third_party_summary">Google Sans Flex, SIL Open Font License 1.1</string>
     <string name="about_licenses">Open-source licenses</string>
     <plurals name="about_licenses_summary">
         <item quantity="one">%1$d component · %2$s</item>

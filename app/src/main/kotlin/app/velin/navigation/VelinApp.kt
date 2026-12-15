@@ -529,7 +529,26 @@ private fun MailApp(
                     AboutScreen(
                         onBack = { backStack.removeLastOrNull() },
                         onOpenLink = { openLink(context, it.toUri()) },
+                        onAppLicense = { if (backStack.lastOrNull() == AboutRoute) backStack.add(AppLicenseRoute) },
+                        onLicenses = { if (backStack.lastOrNull() == AboutRoute) backStack.add(LicensesRoute) },
                     )
+                }
+                entry<AppLicenseRoute> {
+                    AppLicenseScreen(onBack = { backStack.removeLastOrNull() })
+                }
+                entry<LicensesRoute> {
+                    OpenSourceLicensesScreen(
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpen = { if (backStack.lastOrNull() == LicensesRoute) backStack.add(LicenseTextRoute(it.name, it.license)) },
+                    )
+                }
+                entry<LicenseTextRoute> { route ->
+                    val component = Components.firstOrNull { it.name == route.component && it.license == route.license }
+                    if (component == null) {
+                        LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                    } else {
+                        ComponentLicenseScreen(component, onBack = { backStack.removeLastOrNull() })
+                    }
                 }
             },
         )

@@ -21,3 +21,12 @@ data object SettingsRoute : NavKey
 
 @Serializable
 data object AboutRoute : NavKey
+
+@Serializable
+data object AppLicenseRoute : NavKey
+
+@Serializable
+data object LicensesRoute : NavKey
+
+@Serializable
+internal data class LicenseTextRoute(val component: String, val license: License) : NavKey

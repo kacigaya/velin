@@ -1,111 +1,148 @@
 package app.velin.navigation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.annotation.RawRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import app.kit.ui.AboutDeveloperRow
+import app.kit.ui.AboutLinkRow
+import app.kit.ui.LicenseEntry
+import app.kit.ui.LicenseGroup
+import app.kit.ui.LicenseTextScreen
+import app.kit.ui.LicensesScreen
+import app.kit.ui.SettingsGroup
+import app.velin.BuildConfig
 import app.velin.R
 import app.velin.core.designsystem.icon.VelinIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import app.kit.ui.AboutScreen as KitAboutScreen
 
+private const val DEVELOPER_URL = "https://github.com/kacigaya"
 private const val SOURCE_URL = "https://github.com/kacigaya/velin"
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AboutScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit) {
-    val context = LocalContext.current
-    val version = remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.about_title), Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(VelinIcons.ArrowBack), stringResource(R.string.about_back))
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            stringResource(R.string.about_version, version) + " · " + stringResource(R.string.about_tagline),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                val links = listOf(
-                    Triple(R.string.about_source, R.string.about_source_summary, SOURCE_URL),
-                    Triple(R.string.about_license, R.string.about_license_summary, "$SOURCE_URL/blob/main/LICENSE"),
-                    Triple(R.string.about_third_party, R.string.about_third_party_summary, "$SOURCE_URL/tree/main/licenses"),
+internal fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenLink: (String) -> Unit,
+    onAppLicense: () -> Unit,
+    onLicenses: () -> Unit,
+) {
+    val openIcon = painterResource(VelinIcons.OpenInNew)
+    val chevron = painterResource(R.drawable.ic_chevron_right)
+    val licenseKinds = LicenseGroups.filter { it.second.isNotEmpty() }.joinToString(", ") { it.first.shortName }
+    KitAboutScreen(
+        title = stringResource(R.string.about_title),
+        appName = stringResource(R.string.app_name),
+        version = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+        backIcon = painterResource(VelinIcons.ArrowBack),
+        backLabel = stringResource(R.string.about_back),
+        onBack = onBack,
+    ) {
+        item(key = "developer") {
+            SettingsGroup(title = stringResource(R.string.about_developer)) {
+                AboutDeveloperRow(
+                    name = stringResource(R.string.about_developer_name),
+                    summary = stringResource(R.string.about_developer_summary),
+                    openIcon = openIcon,
+                    onClick = { onOpenLink(DEVELOPER_URL) },
                 )
-                links.forEachIndexed { index, (title, summary, url) ->
-                    item {
-                        LinkRow(
-                            title = stringResource(title),
-                            summary = stringResource(summary),
-                            index = index,
-                            count = links.size,
-                            onClick = { onOpenLink(url) },
-                        )
-                    }
-                }
+            }
+        }
+        item(key = "credits") {
+            SettingsGroup(title = stringResource(R.string.about_credits)) {
+                AboutLinkRow(
+                    title = stringResource(R.string.about_source),
+                    summary = stringResource(R.string.about_source_link),
+                    openIcon = openIcon,
+                    icon = painterResource(R.drawable.ic_code),
+                    index = 0,
+                    count = 3,
+                    onClick = { onOpenLink(SOURCE_URL) },
+                )
+                AboutLinkRow(
+                    title = stringResource(R.string.about_app_license),
+                    summary = stringResource(R.string.about_app_license_summary),
+                    openIcon = chevron,
+                    icon = painterResource(R.drawable.ic_license),
+                    index = 1,
+                    count = 3,
+                    onClick = onAppLicense,
+                )
+                AboutLinkRow(
+                    title = stringResource(R.string.about_licenses),
+                    summary = pluralStringResource(R.plurals.about_licenses_summary, Components.size, Components.size, licenseKinds),
+                    openIcon = chevron,
+                    icon = painterResource(R.drawable.ic_document),
+                    index = 2,
+                    count = 3,
+                    onClick = onLicenses,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LinkRow(title: String, summary: String, index: Int, count: Int, onClick: () -> Unit) {
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index, count),
-        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        supportingContent = { Text(summary) },
-        trailingContent = { Icon(painterResource(VelinIcons.OpenInNew), contentDescription = null, Modifier.size(20.dp)) },
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+internal fun OpenSourceLicensesScreen(onBack: () -> Unit, onOpen: (Component) -> Unit) {
+    val groups = LicenseGroups.filter { it.second.isNotEmpty() }.map { (license, components) ->
+        LicenseGroup(license.title, components.map { LicenseEntry(it.name, summary(it)) })
     }
+    LicensesScreen(
+        title = stringResource(R.string.licenses_title),
+        subtitle = pluralStringResource(R.plurals.licenses_subtitle, Components.size, Components.size),
+        groups = groups,
+        onOpen = { group, entry ->
+            Components.firstOrNull { it.license.title == group.license && it.name == entry.name }?.let(onOpen)
+        },
+        openIcon = painterResource(R.drawable.ic_chevron_right),
+        backIcon = painterResource(VelinIcons.ArrowBack),
+        backLabel = stringResource(R.string.licenses_back),
+        onBack = onBack,
+    )
+}
+
+@Composable
+internal fun ComponentLicenseScreen(component: Component, onBack: () -> Unit) {
+    val includes = if (component.parts.isEmpty()) emptyList()
+    else listOf(stringResource(R.string.license_includes, component.parts.joinToString(", ")))
+    LicenseTextScreen(
+        title = component.name,
+        subtitle = component.license.title,
+        paragraphs = includes + rawParagraphs(component.license.text),
+        backIcon = painterResource(VelinIcons.ArrowBack),
+        backLabel = stringResource(R.string.license_text_back),
+        onBack = onBack,
+    )
+}
+
+@Composable
+internal fun AppLicenseScreen(onBack: () -> Unit) {
+    LicenseTextScreen(
+        title = stringResource(R.string.about_app_license),
+        subtitle = License.Gpl3.title,
+        paragraphs = rawParagraphs(AppLicenseText),
+        backIcon = painterResource(VelinIcons.ArrowBack),
+        backLabel = stringResource(R.string.license_text_back),
+        onBack = onBack,
+    )
+}
+
+@Composable
+private fun summary(component: Component): String =
+    component.version ?: pluralStringResource(R.plurals.license_parts, component.parts.size, component.parts.size)
+
+@Composable
+private fun rawParagraphs(@RawRes id: Int): List<String> {
+    val resources = LocalResources.current
+    val paragraphs by produceState(emptyList<String>(), id) {
+        value = withContext(Dispatchers.IO) {
+            licenseParagraphs(resources.openRawResource(id).bufferedReader().use { it.readText() })
+        }
+    }
+    return paragraphs
 }
