@@ -98,5 +98,4 @@ class SettingsScreenTest {
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_${if (dark) "dark" else "light"}.png")
     }
-
 }
