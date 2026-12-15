@@ -60,16 +60,16 @@ To check a download, compare it with `SHA256SUMS` of the release, or run `apksig
 
 <h2 id="build"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-build.svg"><img src="assets/readme/light/h-build.svg" alt="Build from source"></picture></h2>
 
-Requirements: JDK 21 and the Android SDK (compile SDK 37). Point `sdk.dir` in `local.properties` at your SDK.
+Requirements: JDK 21 and the Android SDK (compile SDK 37). Point `sdk.dir` in `local.properties` at your SDK, or set `ANDROID_HOME`. The shared UI library [kit](https://github.com/kacigaya/kit) is a Git submodule in `kit/`, built from source. Copy `local.properties` into `kit/` too, or set `ANDROID_HOME`. The native Tuta SDK must be built first, see [Native SDK build](docs/backend/NATIVE-BUILD.md).
 
 ```sh
-git clone https://github.com/kacigaya/velin.git
+git clone --recursive https://github.com/kacigaya/velin.git
 cd velin
 ./gradlew :app:assembleDebug
 ./gradlew testDebugUnitTest :core:domain:test :core:html:test
 ```
 
-The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you cloned without `--recursive`, run `git submodule update --init` first.
 
 <details>
 <summary><b>Technical specifications</b></summary>
@@ -139,6 +139,6 @@ Velin sends requests to one service only: your Tuta account server. It has no an
 
 The cryptography and the protocol models come from the [Tuta client](https://github.com/tutao/tutanota), built as the Rust SDK. Velin uses it unmodified and pins it to a published release.
 
-Velin is licensed under the **GNU General Public License, version 3.0** ([LICENSE](LICENSE)). The app and the website bundle the Google Sans Flex typeface, unmodified, under the [SIL Open Font License 1.1](licenses/GoogleSansFlex-OFL.txt). The icons are Material Symbols, under the Apache License 2.0. The mail sanitizer is [jsoup](https://jsoup.org/), under the MIT License.
+Velin is licensed under the **GNU General Public License, version 3.0** ([LICENSE](LICENSE)). The app and the website bundle the Google Sans Flex typeface, unmodified, under the [SIL Open Font License 1.1](licenses/GoogleSansFlex-OFL.txt). The icons are Material Symbols, under the Apache License 2.0. The mail sanitizer is [jsoup](https://jsoup.org/), under the MIT License. The About screen lists every open-source component and its license.
 
 The README images come from [tools/readme-art.py](tools/readme-art.py). They use the colors of the app and the outlines of its typeface.
