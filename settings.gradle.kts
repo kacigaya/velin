@@ -24,6 +24,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "velin"
 
+includeBuild("kit") {
+    dependencySubstitution {
+        substitute(module("app.kit:theme")).using(project(":theme"))
+        substitute(module("app.kit:ui")).using(project(":ui"))
+    }
+}
+
 include(":app")
 include(":core:designsystem")
 include(":feature:auth")

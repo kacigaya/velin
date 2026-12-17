@@ -8,6 +8,7 @@ Velin is a native Android mail client for Tuta accounts.
 - CI uses the Gradle 9.9.2 wrapper and Android SDK platform 37.2 (`compileSdk` 37, minor API level 2). CI installs `platforms;android-37.2` and `build-tools;36.0.0` in `.github/actions/setup-build/action.yml`.
 - The native Tuta SDK needs Rust, clang, lld, and the pinned NDK. See [Native SDK build](docs/backend/NATIVE-BUILD.md).
 - On the arm64 development host, the Android SDK is in `~/android-sdk`.
+- `kit/` is a Git submodule (https://github.com/kacigaya/kit), included with `includeBuild` in `settings.gradle.kts`. Clone with `git clone --recursive https://github.com/kacigaya/velin.git`, or run `git submodule update --init` in an existing clone. kit builds with its own `local.properties`: copy the root one into `kit/`, or set `ANDROID_HOME`. kit must use the same AGP version as the app. To update kit, run `git submodule update --remote kit` and commit the new submodule commit.
 - The website needs Node.js 24 or later, and npm with `site/package-lock.json`.
 
 ## Commands
@@ -32,6 +33,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 - `core/html/`: HTML mail sanitizer (jsoup).
 - `feature/auth/`, `feature/mail/`: sign-in, and the mailbox, reader, and composer.
 - `site/`: download website. `tools/`: repo scripts and the native SDK build. `docs/`: long-form documents.
+- `kit/`: shared Compose UI submodule. `:app` uses its About and license screens with the Velin theme, not `KitTheme`. Only `:app` depends on kit.
 - `assets/`: logo, demo video, and README art. `licenses/`: third-party license texts.
 
 ## Architecture
@@ -43,6 +45,14 @@ See [architecture](docs/architecture.md). Dependency direction: `feature → dom
 ### Typography
 
 The app font is Google Sans Flex. It is bundled unmodified in `core/designsystem/src/main/res/font/google_sans_flex.ttf`, under the SIL Open Font License 1.1. `VelinTheme` sets it for the whole Material type scale, with the roundness axis (`ROND`) at 100. Keep `licenses/GoogleSansFlex-OFL.txt` with the font. The website uses `site/app/fonts/google-sans-flex.woff2`, under the same license.
+
+### Open-source licenses
+
+`app/src/main/kotlin/app/velin/navigation/OpenSourceLicenses.kt` lists every runtime dependency, the Tuta SDK with its Rust crates and native libraries, and the bundled fonts, icons, and data, grouped by license. Each license kind has one text in `app/src/main/res/raw/`. `license_velin.txt` is a copy of `LICENSE`.
+
+- When a runtime dependency, the kit commit, the Tuta SDK pin, or a bundled font, icon set, or data file changes, update the list. Check `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and the `cargo tree -e normal` output of `tuta-sdk` for the Android targets.
+- Take each license from the dependency POM or the upstream LICENSE file. Never guess a license.
+- `AboutScreenTest` fails if a license kind has no text or no entry.
 
 ### README art
 
@@ -76,10 +86,10 @@ Record the screenshots from the repo root:
 ```sh
 ./gradlew :feature:mail:testDebugUnitTest --tests '*MailScreenshotTest*' -Proborazzi.record=true
 ./gradlew :feature:auth:testDebugUnitTest --tests '*SignInScreenshotTest*' -Proborazzi.record=true
-./gradlew :app:testDebugUnitTest --tests '*ShellScreenshotTest*' --tests '*SettingsScreenTest*' -Proborazzi.record=true
+./gradlew :app:testDebugUnitTest --tests '*ShellScreenshotTest*' --tests '*SettingsScreenTest*' --tests '*AboutScreenTest*' -Proborazzi.record=true
 ```
 
-The mail screenshots are in `feature/mail/build/outputs/roborazzi/`. The sign-in screenshots are in `feature/auth/build/outputs/roborazzi/`. The shell and Settings screenshots are in `app/build/outputs/roborazzi/`.
+The mail screenshots are in `feature/mail/build/outputs/roborazzi/`. The sign-in screenshots are in `feature/auth/build/outputs/roborazzi/`. The shell, Settings, About, and Licenses screenshots are in `app/build/outputs/roborazzi/`.
 
 The Android 15 redroid test device is at `127.0.0.1:5555`. Set `QEMU_LD_PREFIX=~/android-sdk/x86_64-root` to run the SDK's x86-64 ADB. See [Device testing](docs/device-testing.md) for commands.
 
