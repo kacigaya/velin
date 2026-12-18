@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { site } from "./config";
+import "./tokens.css";
 import "./globals.css";
 
 const sans = localFont({
@@ -10,11 +11,24 @@ const sans = localFont({
   variable: "--font-sans",
 });
 
+const base = process.env.BASE_PATH;
+
 export const metadata: Metadata = {
+  // SITE_URL is the Pages URL from the workflow, so a custom domain works; locally it falls back.
+  metadataBase: new URL(`${(process.env.SITE_URL || `https://${site.repo.split("/")[0].toLowerCase()}.github.io${base}`).replace(/\/$/, "")}/`),
+  alternates: { canonical: "./" },
   title: site.title,
   description: site.description,
-  icons: { icon: `${process.env.BASE_PATH}/logo.svg` },
-  openGraph: { title: site.name, description: site.description, type: "website" },
+  icons: { icon: `${base}/logo.svg`, apple: `${base}/apple-touch-icon.png` },
+  openGraph: {
+    title: site.name,
+    description: site.description,
+    type: "website",
+    url: "./",
+    siteName: site.name,
+    images: [{ url: "og.png", width: 1200, height: 630, alt: `${site.name}: ${site.headline.before}${site.headline.mark}${site.headline.after}` }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
@@ -26,7 +40,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js")` }} />
         {children}

@@ -19,7 +19,7 @@ function Size({ bytes }: { bytes: number }) {
   );
 }
 
-function DownloadIcon() {
+export function DownloadIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor">
       <path d="M480-337q-8 0-15-2.5t-13-8.5L308-492q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T365-549l75 75v-286q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v286l75-75q12-12 28.5-11.5T652-548q11 12 11.5 28T652-492L508-348q-6 6-13 8.5t-15 2.5ZM240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Z" />
@@ -37,12 +37,30 @@ function AbiRow({ apk }: { apk: Apk }) {
   );
 }
 
-export function DownloadCard({ initial }: { initial: Downloads }) {
-  const [d, setD] = useState(initial);
+let latest: Promise<Downloads> | null = null;
 
+// The build puts a release into the HTML; the browser asks GitHub once for a newer one.
+function useLatest(initial: Downloads) {
+  const [d, setD] = useState(initial);
   useEffect(() => {
-    latestDownloads(site.repo).then(setD, () => {});
+    latest ??= latestDownloads(site.repo);
+    latest.then(setD, () => {});
   }, []);
+  return d;
+}
+
+export function DownloadButton({ initial }: { initial: Downloads }) {
+  const d = useLatest(initial);
+  return (
+    <a className="button" href={d.universal.url}>
+      <DownloadIcon />
+      Download APK
+    </a>
+  );
+}
+
+export function DownloadCard({ initial }: { initial: Downloads }) {
+  const d = useLatest(initial);
 
   const version = d.tag.replace(/^v/, "");
   const date = d.publishedAt
@@ -65,9 +83,9 @@ export function DownloadCard({ initial }: { initial: Downloads }) {
         Download APK
       </a>
       <p className="meta">
-        <Size bytes={d.universal.size} /> · {site.minAndroid} · Works on all devices
+        <Size bytes={d.universal.size} /> · {site.minAndroid}
       </p>
-      {d.universal.url.includes("debug") && (
+      {d.universal.url.split("/").pop()?.includes("debug") && (
         <p className="note">
           This build uses a debug signing key. A later version can need a reinstall, which deletes the app data.
         </p>
@@ -84,7 +102,6 @@ export function DownloadCard({ initial }: { initial: Downloads }) {
       )}
       <p className="links">
         <a href={d.notesUrl}>Release notes</a>
-        {d.checksumsUrl && <a href={d.checksumsUrl}>SHA-256 checksums</a>}
       </p>
     </div>
   );

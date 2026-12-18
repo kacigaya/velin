@@ -105,8 +105,15 @@ Follow [Releasing Velin](docs/releasing.md). Wait for CI on `main` to pass befor
 
 The download site lives in `site/`. It is a Next.js static export, made from the `android-site` skill template.
 
-- Content: `site/app/config.ts`. Colors: `site/app/globals.css`. The `--md-sys-color-*` values are copied from `lightScheme` and `darkScheme` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/Color.kt`. Copy them again when that file changes.
-- Logo: `npm run build` and `npm run dev` copy `assets/logo.svg` to `site/public/logo.svg`.
+- Template version: `site/.template-version`. To update the site, follow "Update a site" in the `android-site` skill. Do not edit `globals.css` or other template files per app.
+- Content: `site/app/config.ts`. Colors: `site/app/tokens.css`. The 18 `--md-sys-color-*` values are copied from `lightScheme` and `darkScheme` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/Color.kt`. Copy them again when that file changes.
+- Logo: `npm run build` and `npm run dev` copy `assets/logo.svg` to `site/public/logo.svg`. The build also makes `og.png` (1200x630) and `apple-touch-icon.png` from the config, the logo, and the screenshot.
+- Phone screenshot: `site/public/screen.jpg` comes from `docs/screenshots/mailbox_light.png`. Make it again when the source changes, then set `screen.height` in `config.ts`:
+
+  ```sh
+  ffmpeg -i docs/screenshots/mailbox_light.png -vf "scale=564:-2:flags=lanczos" -q:v 4 site/public/screen.jpg
+  ```
+
 - Media: `site/public/demo.mp4` and `site/public/demo-poster.webp` come from `assets/demo.mp4` (1920x1080). Make them again when the source changes:
 
   ```sh
@@ -128,4 +135,4 @@ GITHUB_TOKEN=$(gh auth token) PAGES_BASE_PATH=/velin npm run build
 
 The output is in `site/out/`. The base path on GitHub Pages is `/velin`. The URL is `https://kacigaya.github.io/velin/`.
 
-Deploy: `.github/workflows/pages.yml` runs on a push to `main` that changes `site/**`, `assets/logo.svg`, or the workflow file. It also runs when the `Release` workflow succeeds, when a release is published, edited, or deleted, and on a manual run. The `Release` trigger is required: `release.yml` publishes with `GITHUB_TOKEN`, and GitHub does not start other workflows from events that `GITHUB_TOKEN` makes. If you rename the `Release` workflow, change `workflows: [Release]` in `pages.yml`. Pages must use the "GitHub Actions" source.
+Deploy: `.github/workflows/pages.yml` runs on a push to `main` that changes `site/**`, `assets/logo.svg`, or the workflow file. It also runs when the `Release` workflow succeeds, when a release is published, edited, or deleted, and on a manual run. The `Release` trigger is required: `release.yml` publishes with `GITHUB_TOKEN`, and GitHub does not start other workflows from events that `GITHUB_TOKEN` makes. If you rename the `Release` workflow, change `workflows: [Release]` in `pages.yml`. On a release event, the `redeploy` job starts the workflow again on `main`, because the `github-pages` environment accepts only `main`. Do not remove it. A pull request that changes the site runs the tests and the build, without a deploy. Pages must use the "GitHub Actions" source.

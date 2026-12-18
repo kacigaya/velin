@@ -16,11 +16,9 @@ export type Downloads = {
   prerelease: boolean;
   universal: Apk;
   perAbi: Apk[];
-  checksumsUrl: string | null;
 };
 
-const ABI = /-(universal|arm64-v8a|armeabi-v7a|x86_64|x86)(?:-[a-z]+)?\.apk$/;
-const CHECKSUMS = /^(SHA256SUMS(\.txt)?|checksums\.txt|sha256sums\.txt)$/i;
+const ABI = /[-_](universal|arm64-v8a|armeabi-v7a|x86_64|x86)(?:[-_][a-z]+)?\.apk$/;
 
 export function pickDownloads(releases: Release[]): Downloads {
   const release = releases.find((r) => !r.draft);
@@ -32,7 +30,9 @@ export function pickDownloads(releases: Release[]): Downloads {
   });
   const universal =
     split.find((a) => a.abi === "universal") ??
-    (apks.length === 1 ? { abi: "universal", url: apks[0].browser_download_url, size: apks[0].size } : undefined);
+    (apks.length === 1 && split.length === 0
+      ? { abi: "universal", url: apks[0].browser_download_url, size: apks[0].size }
+      : undefined);
   if (!universal) throw new Error(`${release.tag_name} has no universal APK`);
   return {
     tag: release.tag_name,
@@ -41,17 +41,30 @@ export function pickDownloads(releases: Release[]): Downloads {
     prerelease: release.prerelease,
     universal,
     perAbi: split.filter((a) => a.abi !== "universal"),
-    checksumsUrl: release.assets.find((a) => CHECKSUMS.test(a.name))?.browser_download_url ?? null,
   };
 }
 
-export async function latestDownloads(repo: string): Promise<Downloads> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "android-site-build",
-  };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
-  if (!res.ok) throw new Error(`GitHub releases request failed: ${res.status}`);
-  return pickDownloads((await res.json()) as Release[]);
+// The build retries a timeout, a network error, or a 5xx twice; the browser (no token) tries once.
+export async function latestDownloads(repo: string, token?: string, wait = 2000): Promise<Downloads> {
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const tries = token ? 3 : 1;
+  for (let i = 1; ; i++) {
+    let res: Response;
+    try {
+      res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+        headers,
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, wait * i));
+      continue;
+    }
+    if (res.status >= 500 && i < tries) {
+      await new Promise((r) => setTimeout(r, wait * i));
+      continue;
+    }
+    if (!res.ok) throw new Error(`GitHub releases request failed: ${res.status}`);
+    return pickDownloads((await res.json()) as Release[]);
+  }
 }

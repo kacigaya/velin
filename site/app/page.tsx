@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
 import { site, type Part } from "./config";
 import { Demo } from "./demo";
-import { DownloadCard } from "./download";
-import { Reveal } from "./reveal";
+import { DownloadButton, DownloadCard, DownloadIcon } from "./download";
+import { GitHubMark, Symbol } from "./icons";
+import { motionStyle } from "./motion";
 import { latestDownloads } from "./release";
+import { Reveal } from "./reveal";
 
 const base = process.env.BASE_PATH;
 const repoUrl = `https://github.com/${site.repo}`;
+const ACCENTS = ["a1", "a2", "a3"];
+const SQUIGGLE = "M0 6" + Array.from({ length: 25 }, (_, k) => `Q${k * 8 + 4} ${k % 2 ? 11 : 1} ${(k + 1) * 8} 6`).join("");
 
 function resolve(href: string) {
   if (href.startsWith("file:")) return `${repoUrl}/blob/HEAD/${href.slice(5)}`;
@@ -26,68 +29,24 @@ function Text({ parts }: { parts: Part[] }) {
   );
 }
 
-const iconProps = {
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-} as const;
-
-const ICONS: Record<string, ReactNode> = {
-  lock: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <rect x="5" y="11" width="14" height="9" rx="2.5" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-      <path d="M12 14.5v2" />
-    </svg>
-  ),
-  shield: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <path d="M12 3.5 19 6v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6Z" />
-      <path d="m9.5 11.5 2 2 3.5-3.5" />
-    </svg>
-  ),
-  sort: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <path d="M7 4v13" />
-      <path d="m4 14 3 3 3-3" />
-      <path d="M17 20V7" />
-      <path d="m14 10 3-3 3 3" />
-    </svg>
-  ),
-  pen: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <path d="m4 20 1-4L16.5 4.5a2.12 2.12 0 0 1 3 3L8 19Z" />
-      <path d="m14.5 6.5 3 3" />
-    </svg>
-  ),
-  offline: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <rect x="7" y="3" width="10" height="18" rx="2.5" />
-      <path d="M12 8v6" />
-      <path d="m9.5 11.5 2.5 2.5 2.5-2.5" />
-    </svg>
-  ),
-  devices: (
-    <svg {...iconProps} aria-hidden="true" focusable="false">
-      <rect x="2.5" y="5" width="13" height="9.5" rx="2" />
-      <rect x="15" y="9.5" width="6.5" height="9.5" rx="1.8" />
-      <path d="M6 18.5h6" />
-    </svg>
-  ),
-};
-
 export default async function Home() {
-  const d = await latestDownloads(site.repo);
+  const d = await latestDownloads(site.repo, process.env.GITHUB_TOKEN);
+
+  const app = {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    name: site.name,
+    description: site.description,
+    operatingSystem: site.minAndroid,
+    softwareVersion: d.tag.replace(/^v/, ""),
+    downloadUrl: d.universal.url,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+
   return (
     <>
-      <div className="amb-layer" aria-hidden="true">
-        <div className="amb a" />
-        <div className="amb b" />
-        <div className="amb c" />
-      </div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(app).replaceAll("<", "\\u003c") }} />
+      <style>{motionStyle()}</style>
       <Reveal />
 
       <header className="top">
@@ -96,43 +55,78 @@ export default async function Home() {
             <img src={`${base}/logo.svg`} alt="" width={40} height={40} />
             {site.name}
           </a>
-          <a className="nav-cta" href={repoUrl}>
-            Source code
+          <a className="icon-button" href={repoUrl} aria-label="Source code on GitHub" title="Source code on GitHub">
+            <GitHubMark />
+          </a>
+          <a className="button small" href="#download">
+            <DownloadIcon />
+            <span className="label">Download</span>
           </a>
         </div>
       </header>
 
       <main>
-        <section className={site.demo ? "hero" : "hero hero-solo"} aria-labelledby="title">
-          <div className="hero-text rv">
-            <h1 id="title">{site.headline}</h1>
-            <p className="lead">{site.lead}</p>
+        <section className="hero" aria-labelledby="title">
+          <div className={site.screen ? "panel" : "panel solo"}>
+            <div className="hero-text rv">
+              <h1 id="title">
+                {site.headline.before}
+                <span className="mark">
+                  {site.headline.mark}
+                  <svg className="squiggle" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path d={SQUIGGLE} />
+                  </svg>
+                </span>
+                {site.headline.after}
+              </h1>
+              <p className="lead">{site.lead}</p>
+              <DownloadCard initial={d} />
+            </div>
 
-            <DownloadCard initial={d} />
+            {site.screen && (
+              <div className="phone">
+                <img
+                  src={`${base}/${site.screen.src}`}
+                  alt={site.screen.alt}
+                  width={site.screen.width}
+                  height={site.screen.height}
+                />
+              </div>
+            )}
           </div>
-
-          {site.demo && (
-            <Demo
-              src={`${base}/${site.demo.video}`}
-              poster={`${base}/${site.demo.poster}`}
-              width={site.demo.width}
-              height={site.demo.height}
-              caption={site.demo.caption}
-            />
-          )}
         </section>
 
+        {site.demo && (
+          <section className="demo" aria-labelledby="demo-title">
+            <div className="panel dark rv">
+              <div>
+                <h2 id="demo-title">{site.demo.title}</h2>
+                <p>{site.demo.caption}</p>
+              </div>
+              <Demo
+                src={`${base}/${site.demo.video}`}
+                poster={`${base}/${site.demo.poster}`}
+                width={site.demo.width}
+                height={site.demo.height}
+                label={site.demo.caption}
+              />
+            </div>
+          </section>
+        )}
+
         <section className="features" aria-labelledby="features-title">
-          <div className="head rv">
-            <h2 id="features-title">{site.features.title}</h2>
-          </div>
+          <h2 id="features-title" className="rv">
+            {site.features.title}
+          </h2>
           <dl className="grid">
-            {site.features.items.map((f) => (
-              <div key={f.name} className={`card rv pop ${f.accent}`}>
-                <span className="ico" aria-hidden="true">
-                  {ICONS[f.icon]}
-                </span>
-                <dt>{f.name}</dt>
+            {site.features.items.map((f, i) => (
+              <div key={f.name} className={`card rv ${ACCENTS[i % 3]}`}>
+                <dt>
+                  <span className="ico" aria-hidden="true">
+                    <Symbol d={f.icon} />
+                  </span>
+                  {f.name}
+                </dt>
                 <dd>{f.text}</dd>
               </div>
             ))}
@@ -146,12 +140,12 @@ export default async function Home() {
 
         {site.privacy && (
           <section className="privacy" aria-labelledby="privacy-title">
-            <div className="privacy-inner">
-              <div className="head rv">
-                <h2 id="privacy-title">{site.privacy.title}</h2>
-              </div>
+            <div className="panel tonal">
+              <h2 id="privacy-title" className="rv">
+                {site.privacy.title}
+              </h2>
               <p className="rv">{site.privacy.intro}</p>
-              <div className="table-wrap rv pop">
+              <div className="table-wrap rv">
                 <table>
                   <thead>
                     <tr>
@@ -181,21 +175,31 @@ export default async function Home() {
         )}
 
         <section className="install" aria-labelledby="install-title">
-          <div className="head rv">
-            <h2 id="install-title">Install</h2>
-          </div>
+          <h2 id="install-title" className="rv">
+            Install
+          </h2>
           <ol className="steps">
-            <li className="rv pop">
+            <li className="rv">
               <span>
                 On your Android device, select <a href="#download">Download APK</a>.
               </span>
             </li>
             {site.install.map((step) => (
-              <li key={step} className="rv pop">
+              <li key={step} className="rv">
                 <span>{step}</span>
               </li>
             ))}
           </ol>
+          <div className="panel dark closing rv">
+            <h2>{site.closing}</h2>
+            <div className="row">
+              <DownloadButton initial={d} />
+              <a className="button outline" href={repoUrl}>
+                <GitHubMark />
+                Source code
+              </a>
+            </div>
+          </div>
         </section>
       </main>
 
@@ -205,11 +209,14 @@ export default async function Home() {
             <p>
               <Text parts={site.footer.license} />
             </p>
-            {site.footer.credits.map((line, i) => (
-              <p key={i} className="credits">
-                <Text parts={line} />
-              </p>
-            ))}
+            <p className="credits">
+              {site.footer.credits.map((line, i) => (
+                <span key={i}>
+                  {i > 0 && " "}
+                  <Text parts={line} />
+                </span>
+              ))}
+            </p>
           </div>
           <ul className="links">
             {site.footer.links.map((l) => (
