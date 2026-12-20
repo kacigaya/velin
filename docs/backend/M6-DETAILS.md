@@ -103,7 +103,7 @@ Server acceptance and device behavior remain UNVERIFIED.
 M6b implements verified recipient lookup and confidential internal send.
 See [contracts, release evidence, limits, and live checks](M6B-REPORT.md).
 M6c adds attachment upload, see [M6c attachments](M6C-ATTACHMENTS.md).
-External send and scheduling remain unsupported.
+M6d adds external, scheduled and undoable send, see [M6d](M6D-EXTERNAL-SEND.md).
 
 ## Reply and forward
 
