@@ -55,6 +55,10 @@ interface MailRepository {
     /** Marks the mail a sent reply or forward answers, as upstream does. Best effort; sending already happened. */
     suspend fun markResponded(account: AccountId, sent: MailId): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     suspend fun downloadAttachment(account: AccountId, id: AttachmentId): Outcome<java.io.File>
+    /** Searches saved mail only, newest first. All terms must match, without case or accents. */
     fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>>
+    fun searchCoverage(account: AccountId): Flow<SearchCoverage> = kotlinx.coroutines.flow.flowOf(SearchCoverage(0, null, 0))
+    /** Saves one more page of each folder that is not complete, so [search] reaches further back. Needs the server. */
+    suspend fun loadOlderMail(account: AccountId): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>>
 }

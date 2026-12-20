@@ -40,6 +40,13 @@ class OfflineStoreTest {
         assertTrue(decodeOffline(old.toString()).draftRejections.isEmpty())
     }
 
+    @Test fun contactsRoundTripAndOldFilesDefaultToEmpty() {
+        val saved = state.copy(contacts = listOf(Address("ada@example.invalid", "Ada Lovelace"), Address("bob@example.invalid")))
+        assertEquals(saved, decodeOffline(encodeOffline(saved)))
+        val old = org.json.JSONObject(encodeOffline(saved)).apply { remove("contacts") }
+        assertTrue(decodeOffline(old.toString()).contacts.isEmpty())
+    }
+
     // Saved mail is not reloaded, so files from before 0.5 derive the phishing action from what they kept.
     @Test fun oldFilesDerivePhishingReportsFromDraftAndFinding() {
         val old = org.json.JSONObject(encodeOffline(state))

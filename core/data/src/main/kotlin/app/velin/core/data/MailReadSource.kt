@@ -22,6 +22,8 @@ interface MailReadSource {
     suspend fun markResponded(account: AccountId, sent: MailId): Outcome<RespondedMail?> = Outcome.Failed(Failure.Unsupported)
     /** A null value means the server no longer has that mail. */
     suspend fun locate(account: AccountId, ids: List<MailId>): Outcome<Map<MailId, LocatedMail?>> = Outcome.Failed(Failure.Unsupported)
+    /** One entry per contact mail address, named for display. Read only. */
+    suspend fun contacts(account: AccountId): Outcome<List<Address>> = Outcome.Failed(Failure.Unsupported)
     suspend fun mailbox(account: AccountId): Outcome<MailboxSnapshot>
     suspend fun page(account: AccountId, folder: FolderId, cursor: PageCursor?): Outcome<MailPage>
     suspend fun conversation(account: AccountId, id: ConversationId): Outcome<List<MailSummary>>

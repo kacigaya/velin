@@ -135,6 +135,12 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
     private fun batches(ids: List<MailId>): List<List<ReadId>> = ids.distinct().map { it.value.readId() }
         .groupBy { it.list }.values.flatMap { it.chunked(50) }
 
+    override suspend fun contacts(account: AccountId): Outcome<List<Address>> = read(account) { sdk ->
+        sdk.contacts().flatMap { contact ->
+            val name = contactName(contact.firstName, contact.lastName, contact.nickname, contact.company)
+            contact.addresses.map { Address(it, name) }
+        }.take(MAX_CONTACT_ADDRESSES)
+    }
     override suspend fun mailbox(account: AccountId): Outcome<MailboxSnapshot> = read(account) { sdk ->
         val sets = sdk.folders()
         val labels = sets.filter { it.kind == 8L }.map { Label(LabelId(it.id.domain()), it.name, it.color) }
@@ -289,3 +295,5 @@ private fun ReadAttachment.domainAttachment() = Attachment(AttachmentId(id.domai
 
 // TutanotaConstants.ts MailState.RECEIVED.
 private const val MAIL_STATE_RECEIVED = 2L
+// Bounds the offline file. Upstream loads every contact; this keeps the file far below its size limit.
+private const val MAX_CONTACT_ADDRESSES = 10_000

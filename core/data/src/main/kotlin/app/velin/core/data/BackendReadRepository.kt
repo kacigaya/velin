@@ -43,6 +43,12 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         val changedConversations = mutableSetOf<ConversationId>()
         var mailboxChanged = false
         fun clearChanges() { changedMails.clear(); changedFolders.clear(); changedConversations.clear(); mailboxChanged = false }
+        val contacts = mutableListOf<Address>()
+        // Contacts load once per session and again after a contact event. A failed load retries after CONTACT_RETRY.
+        var contactsChanged = true
+        var contactsCheckedAt: Instant? = null
+        // Moves on each save, so open searches run again on changed mail.
+        val revision = MutableStateFlow(0L)
     }
     // Flow creation can occur on the main thread. Mutations below hold mutex as well.
     private fun account(id: AccountId): AccountCache = synchronized(accounts) { accounts.getOrPut(id) { AccountCache() } }
@@ -79,6 +85,9 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     state.cursors.clear()
                     state.syncedAt = null
                     state.clearChanges()
+                    state.contacts.clear()
+                    state.contactsChanged = true
+                    state.contactsCheckedAt = null
                 }
             }
             cache.listFiles()?.filter { it.name.startsWith("attachment-") && it.name.endsWith(".bin") }?.forEach { it.delete() }
@@ -331,6 +340,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                 state.messages[message.id] = message.copy(body = sanitized(message, body, false))
             }
             state.draftRejections.putAll(saved.draftRejections)
+            state.contacts.addAll(saved.contacts)
             state.cursors.putAll(saved.cursors)
             state.syncedAt = saved.syncedAt
         } catch (_: IllegalArgumentException) {
@@ -346,8 +356,9 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         try { write(account) } catch (_: Exception) {}
     }
     private fun write(account: AccountId) {
-        val store = store ?: return
         val state = this.account(account)
+        state.revision.update { it + 1 }
+        val store = store ?: return
         // Never replace saved data with a cache that did not load it first.
         check(state.restored && account == openAccount)
         var budget = MAX_SAVED_BODY_CHARS
@@ -360,7 +371,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             state.pages.mapValues { (_, flow) -> flow.value.let { page ->
                 // A cut page has no valid next cursor. The next online load sets it again.
                 if (page.mails.size <= MAX_SAVED_PAGE) page else MailPage(page.mails.take(MAX_SAVED_PAGE), null)
-            } }, messages, state.draftRejections.toMap()))
+            } }, messages, state.draftRejections.toMap(), state.contacts.toList()))
     }
 
     /** Cursors for the next event connection. After the server's batch lifetime, start again with a full sync. */
@@ -412,6 +423,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     else if (FolderId(set) in state.pages) state.changedFolders += FolderId(set)
                 }
                 MAIL_SET_TYPE, MAIL_BOX_TYPE -> state.mailboxChanged = true
+                CONTACT_TYPE -> state.contactsChanged = true
             }
         }
         val result = applyChanges(account, state)
@@ -420,6 +432,8 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             fail(state, result.failure)
             return@io result
         }
+        // Contacts only feed suggestions. A failed load keeps the flag for the next batch and must not hold the cursor.
+        if (state.contactsChanged) refreshContacts(account, state)
         val previous = state.cursors[batch.group]
         val previousSync = state.syncedAt
         if (previous == null && state.cursors.size < MAX_CURSORS || previous != null && newerId(batch.id, previous)) {
@@ -731,9 +745,76 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             }
         }
     }
-    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> = flowOf(unsupported())
-    override fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>> = flowOf(emptyList())
-    private fun unsupported(): Outcome.Failed = Outcome.Failed(Failure.Unsupported)
+    private val searchText = SearchBodyText()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> {
+        val terms = searchTerms(query)
+        if (terms.isEmpty()) return flowOf(Outcome.Success(emptyList()))
+        return this.account(account).revision.mapLatest {
+            val documents = io(account) {
+                val state = this.account(account)
+                Outcome.Success(state.summaries.values.map { SearchDocument(it, state.messages[it.id], state.rawBodies[it.id]) })
+            }
+            if (documents !is Outcome.Success) documents as Outcome.Failed
+            else Outcome.Success(withContext(Dispatchers.Default) { searchMails(documents.value, terms, searchText::of) })
+        }
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun searchCoverage(account: AccountId): Flow<SearchCoverage> = this.account(account).revision.mapLatest {
+        val coverage = io(account) {
+            val state = this.account(account)
+            Outcome.Success(searchCoverage(state.mailbox.value.folders, state.pages.mapValues { it.value.value }, state.summaries.size, MAX_SAVED_PAGE))
+        }
+        (coverage as? Outcome.Success)?.value ?: SearchCoverage(0, null, 0)
+    }
+    /** Per incomplete folder, loads pages until one adds a mail. A page cut on save starts again from the first page. */
+    override suspend fun loadOlderMail(account: AccountId): Outcome<Unit> = io(account, save = true) {
+        val state = this.account(account)
+        for (folder in state.mailbox.value.folders) {
+            val current = state.pages[folder.id]?.value
+            if (current != null && current.next == null && current.mails.size < MAX_SAVED_PAGE) continue
+            var cursor = current?.next
+            for (attempt in 1..MAX_OLDER_PAGES) {
+                val page = when (val result = source.page(account, folder.id, cursor)) {
+                    is Outcome.Failed -> return@io result
+                    is Outcome.Success -> result.value
+                }
+                if (cursor != null && page.next == cursor) return@io Outcome.Failed(Failure.Protocol(502))
+                page.mails.forEach { state.summaries[it.id] = it }
+                val flow = state.pages.getOrPut(folder.id) { MutableStateFlow(MailPage(emptyList(), null)) }
+                val known = flow.value.mails.map { it.id }.toSet()
+                flow.value = MailPage(newest((flow.value.mails + page.mails).distinctBy { it.id }), page.next)
+                cursor = page.next
+                if (cursor == null || page.mails.any { it.id !in known }) break
+            }
+        }
+        Outcome.Success(Unit)
+    }
+    override fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>> = flow {
+        if (searchTerms(query).isEmpty()) { emit(emptyList()); return@flow }
+        val sources = io(account) {
+            val state = this@BackendReadRepository.account(account)
+            val checked = state.contactsCheckedAt
+            if (state.contactsChanged && (checked == null || checked < now().minus(CONTACT_RETRY)) &&
+                refreshContacts(account, state)) save(account)
+            val seen = state.summaries.values.flatMap { it.heading } +
+                state.messages.values.flatMap { listOf(it.from) + it.to + it.cc + it.bcc + it.replyTo }
+            Outcome.Success(Triple(state.contacts.toList(), seen,
+                state.mailbox.value.senders.map { it.address.address.trim().lowercase(java.util.Locale.ROOT) }.toSet()))
+        }
+        val (contacts, seen, own) = (sources as? Outcome.Success)?.value
+            ?: Triple(emptyList<Address>(), emptyList<Address>(), emptySet<String>())
+        emit(withContext(Dispatchers.Default) { recipientSuggestions(contacts, seen, own, query) })
+    }
+    /** Read only. Upstream ContactModel keeps contacts in its entity cache; Velin keeps their addresses in the offline store. */
+    private suspend fun refreshContacts(account: AccountId, state: AccountCache): Boolean {
+        state.contactsCheckedAt = now()
+        val result = source.contacts(account) as? Outcome.Success ?: return false
+        state.contacts.clear()
+        state.contacts.addAll(result.value)
+        state.contactsChanged = false
+        return true
+    }
 }
 
 /** A file name without path parts or hidden-file dots, so a viewer app shows a readable name. */
@@ -764,6 +845,10 @@ private const val MAIL_TYPE = 97L
 private const val MAIL_BOX_TYPE = 125L
 private const val MAIL_SET_TYPE = 429L
 private const val MAIL_SET_ENTRY_TYPE = 1450L
+// tutanota.json type ID: Contact 64.
+private const val CONTACT_TYPE = 64L
+private val CONTACT_RETRY = Duration.ofMinutes(1)
+private const val MAX_OLDER_PAGES = 10
 // EventBusClient.ts:70 ENTITY_EVENT_BATCH_EXPIRE_MS. Older cursors cannot replay.
 private val EVENT_BATCH_LIFETIME = Duration.ofDays(44)
 private const val MAX_CURSORS = 64
