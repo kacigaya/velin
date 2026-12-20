@@ -18,16 +18,22 @@ const alias = Object.fromEntries(Object.entries(paths).map(([key, value]) => [ke
 alias['@release'] = root
 const temp = mkdtempSync(join(tmpdir(), 'velin-vectors-'))
 try {
-  for (const name of ['drafts', 'sends', 'patches']) {
+  for (const name of ['drafts', 'sends', 'patches', 'externals']) {
   const bundle = await rolldown({
     input: fileURLToPath(new URL(`./${name}.ts`, import.meta.url)), platform: 'node',
     resolve: { alias, extensions: ['.ts', '.js', '.json'] },
     treeshake: { moduleSideEffects: false },
     // The crypto barrel exports Ed25519 too. It is unused here. Fail below if
     // tree shaking leaves this unbuilt WebAssembly import in the draft program.
-    external: id => id.includes('crypto-primitives/crypto_primitives'),
+    external: id => name !== 'externals' && id.includes('crypto-primitives/crypto_primitives'),
+    // MailFacade keeps the unbuilt Ed25519 WebAssembly import alive. The external send flow never signs or verifies,
+    // so each binding throws if it is ever called.
+    plugins: name === 'externals' ? [{ name: 'unbuilt-ed25519',
+      resolveId: id => id.includes('crypto-primitives/crypto_primitives') ? '\0unbuilt-ed25519' : null,
+      load: id => id === '\0unbuilt-ed25519' ? ['default', 'ed25519_generate_keypair', 'ed25519_sign', 'ed25519_verify']
+        .map(n => `export ${n === 'default' ? 'default' : `const ${n} =`} () => { throw new Error('Ed25519 is not built for vectors') }`).join('\n') : null }] : [],
   })
-  const result = await bundle.write({ file: join(temp, `${name}.mjs`), format: 'esm' })
+  const result = await bundle.write({ file: join(temp, `${name}.mjs`), format: 'esm', codeSplitting: false })
   for (const chunk of result.output) {
     if (chunk.type === 'chunk' && chunk.imports.some(id => !id.startsWith('node:'))) {
       throw new Error('Vector program still requires an external module')
