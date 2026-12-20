@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_mail">Mail</string>
+    <string name="settings_mail_signature_summary">Text below new mail and replies</string>
+    <string name="settings_mail_senders_summary">Sender names and default sender</string>
+</resources>

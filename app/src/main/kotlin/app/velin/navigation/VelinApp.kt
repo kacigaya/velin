@@ -79,6 +79,7 @@ import app.velin.core.domain.MailRepository
 import app.velin.core.domain.MailboxRepository
 import app.velin.core.domain.Outcome
 import app.velin.core.domain.ResponseKind
+import app.velin.core.domain.SettingsRepository
 import app.velin.feature.auth.SignInScreen
 import app.velin.feature.auth.SignInViewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,6 +89,10 @@ import app.velin.feature.mail.composer.ComposerEffect
 import app.velin.feature.mail.composer.ComposerEvent
 import app.velin.feature.mail.composer.ComposerScreen
 import app.velin.feature.mail.composer.ComposerViewModel
+import app.velin.feature.mail.settings.MailSettingsEffect
+import app.velin.feature.mail.settings.MailSettingsPage
+import app.velin.feature.mail.settings.MailSettingsScreen
+import app.velin.feature.mail.settings.MailSettingsViewModel
 import app.velin.feature.mail.composer.composerFailureMessage
 import app.velin.feature.mail.mailbox.FolderPane
 import app.velin.feature.mail.mailbox.DeleteForeverDialog
@@ -122,6 +127,7 @@ interface AppGraph {
     /** Null without a mail backend; the app then offers only sign-out. */
     val mailbox: MailboxRepository?
     val mail: MailRepository?
+    val settings: SettingsRepository? get() = null
 }
 
 @Composable
@@ -138,7 +144,7 @@ fun VelinApp(
     when (val state = authState) {
         null -> Unit // First emission is immediate; nothing to draw before it.
         is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push)
+            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings)
         } else {
             SignedInWithoutMail(state.account, graph.auth)
         }
@@ -161,6 +167,7 @@ private fun MailApp(
     onAppearanceChange: (Appearance) -> Unit,
     updates: UpdateStore?,
     push: PushNotifications?,
+    settings: SettingsRepository? = null,
 ) {
     LaunchedEffect(updates) { updates?.checkAtLaunch() }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -616,6 +623,7 @@ private fun MailApp(
                         updates = updates,
                         onBack = { backStack.removeLastOrNull() },
                         onAbout = { if (backStack.lastOrNull() == SettingsRoute) backStack.add(AboutRoute) },
+                        onMailSettings = settings?.let { { page: MailSettingsPage -> if (backStack.lastOrNull() == SettingsRoute) backStack.add(MailSettingsRoute(page)) } },
                         onDisplaySettings = { openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS) },
                         onAccessibilitySettings = { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
                         onSignOut = {
@@ -629,6 +637,22 @@ private fun MailApp(
                             }
                         },
                     )
+                }
+                entry<MailSettingsRoute> { route ->
+                    if (settings != null) {
+                        val viewModel = viewModel(key = "mail-settings") { MailSettingsViewModel(account, settings, mailbox) }
+                        val state by viewModel.state.collectAsStateWithLifecycle()
+                        val saved = stringResource(MailR.string.mail_settings_saved)
+                        val saveFailed = stringResource(MailR.string.mail_settings_save_failed)
+                        LaunchedEffect(viewModel) {
+                            viewModel.effects.collect { effect ->
+                                snackbar.currentSnackbarData?.dismiss()
+                                scope.launch { snackbar.showSnackbar(if (effect is MailSettingsEffect.Saved) saved else saveFailed) }
+                            }
+                        }
+                        MailSettingsScreen(route.page, state, viewModel::onEvent, viewModel::ruleProblem, snackbar,
+                            onBack = { backStack.removeLastOrNull() })
+                    }
                 }
                 entry<AboutRoute> {
                     AboutScreen(

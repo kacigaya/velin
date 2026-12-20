@@ -2,6 +2,7 @@ package app.velin.navigation
 
 import androidx.navigation3.runtime.NavKey
 import app.velin.core.domain.ResponseKind
+import app.velin.feature.mail.settings.MailSettingsPage
 import kotlinx.serialization.Serializable
 
 // Back stack keys. They are saved across process death, so they hold ids only, never mail content.
@@ -21,6 +22,9 @@ data class ComposerRoute(val draftId: String? = null, val respondTo: String? = n
 
 @Serializable
 data object SettingsRoute : NavKey
+
+@Serializable
+data class MailSettingsRoute(val page: MailSettingsPage) : NavKey
 
 @Serializable
 data object AboutRoute : NavKey

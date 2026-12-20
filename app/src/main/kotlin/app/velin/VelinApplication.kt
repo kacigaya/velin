@@ -7,6 +7,7 @@ import app.velin.core.domain.MailRepository
 import app.velin.core.domain.MailboxRepository
 import app.velin.core.notifications.PushHost
 import app.velin.core.notifications.PushNotifications
+import app.velin.core.domain.SettingsRepository
 import app.velin.navigation.AppGraph
 import app.velin.settings.AppearanceStore
 import app.velin.settings.UpdateStore
@@ -18,6 +19,7 @@ class VelinApplication : Application(), AppGraph, PushHost {
     override val auth: AuthRepository get() = backend.auth
     override val mailbox: MailboxRepository get() = backend.mailbox
     override val mail: MailRepository get() = backend.mail
+    override val settings: SettingsRepository get() = backend.settings
     val appearance by lazy { AppearanceStore(this) }
     val updates by lazy { UpdateStore(this) }
 }
