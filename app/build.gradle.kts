@@ -16,7 +16,7 @@ android {
         applicationId = "app.velin"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
+        versionCode = 15
         versionName = "0.9.0-alpha.3"
         // The Tuta SDK is built for these ABIs only. JNA ships more; without this filter
         // 32-bit devices could install the app and then fail to load the SDK.

@@ -3,7 +3,7 @@
 All 0.x versions are pre-releases. Entries follow the Git tags. See the
 [roadmap](ROADMAP.md) for planned work.
 
-## Unreleased
+## 0.9.0-alpha.3
 
 ### Inbox
 
