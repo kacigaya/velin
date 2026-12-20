@@ -16,6 +16,8 @@ data class ReadAttachment(val id: ReadId, val name: String, val mimeType: String
 data class ReadAttachmentContent(val metadata: ReadAttachment, val bytes: ByteArray)
 
 data class ReadAddress(val address: String, val name: String)
+/** Read-only mail addresses of one Tuta contact. */
+data class ReadContact(val firstName: String, val lastName: String, val nickname: String, val company: String, val addresses: List<String>)
 data class ReadMessage(val id: ReadId, val sender: ReadAddress, val to: List<ReadAddress>,
     val cc: List<ReadAddress>, val bcc: List<ReadAddress>, val replyTo: List<ReadAddress>,
     val subject: String, val sentMillis: Long, val confidential: Boolean, val unread: Boolean,
@@ -61,6 +63,7 @@ interface SdkMailReader {
     /** Marks one mail as phishing before it is reported. False when its status was already set. */
     suspend fun markPhishing(id: ReadId): Boolean = throw SdkException(SdkFailure.Protocol)
     suspend fun senders(): List<ReadAddress> = throw SdkException(SdkFailure.Protocol)
+    suspend fun contacts(): List<ReadContact> = throw SdkException(SdkFailure.Protocol)
     suspend fun folders(): List<ReadFolder>
     suspend fun unread(folder: ReadFolder): Long
     suspend fun entries(list: String, cursor: String?): List<ReadEntry>
@@ -176,6 +179,9 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
     }
     override suspend fun senders(): List<ReadAddress> = api {
         facade.velinSenders().map { ReadAddress(it.address, it.name) }
+    }
+    override suspend fun contacts(): List<ReadContact> = api {
+        facade.velinContacts().map { ReadContact(it.firstName, it.lastName, it.nickname, it.company, it.addresses) }
     }
     override suspend fun folders(): List<ReadFolder> = api {
         facade.velinFolders().map { folder ->
