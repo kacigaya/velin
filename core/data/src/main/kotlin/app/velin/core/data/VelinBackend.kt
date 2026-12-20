@@ -16,16 +16,19 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
 /** Create once per application process. Call close only when the backend is no longer used. */
-class VelinBackend(context: Context, readSource: MailReadSource? = null) {
+class VelinBackend(context: Context, readSource: MailReadSource? = null,
+    /** This device's push identifier when the user registered it, so sign-out deletes it on the server. */
+    pushIdentifier: (String) -> String? = { null }) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val baseUrl = "https://app.tuta.com"
     private val transport = HttpTransport(URI(baseUrl))
     private val store = EncryptedCredentialStore(
         File(context.applicationContext.noBackupFilesDir, "credentials.v1"), AndroidCredentialKey::get)
     private val offline = EncryptedOfflineStore(File(context.applicationContext.noBackupFilesDir, "offline"), AndroidCredentialKey::offline)
+    private val engine = { c: SavedCredentials -> SdkEngine(baseUrl, transport, PrivateSdkContentStore(), IdentityTrustStore(
+        File(context.applicationContext.noBackupFilesDir, "identity-trust"), c.user, AndroidCredentialKey::get)) }
     private val repository: BackendAuthRepository = BackendAuthRepository(AuthService(baseUrl, transport), store, SessionLoader { c ->
-        val engine = SdkEngine(baseUrl, transport, PrivateSdkContentStore(), IdentityTrustStore(
-            File(context.applicationContext.noBackupFilesDir, "identity-trust"), c.user, AndroidCredentialKey::get))
+        val engine = engine(c)
         try {
             val session = engine.resume(SessionCredentials.internalAccount(c.login, c.user, c.token, c.encryptedKey))
             val account = AccountId(ElementId(c.user))
@@ -34,12 +37,21 @@ class VelinBackend(context: Context, readSource: MailReadSource? = null) {
             events.start()
             ActiveSdkSession(session, engine, events, eventJob)
         } catch (e: Throwable) { engine.close(); throw e }
-    }, scope, hasSavedMail = offline::exists, forgetSavedMail = { reads.forget(it) })
+    }, scope, hasSavedMail = offline::exists, forgetSavedMail = { reads.forget(it); pushes.removed(it) },
+        pushIdentifier = pushIdentifier)
     private val reads: BackendReadRepository = BackendReadRepository(readSource ?: SdkMailReadSource(repository),
         File(context.applicationContext.cacheDir, "mail-attachments"), offline, java.time.Instant::now)
     val mailbox: app.velin.core.domain.MailboxRepository = reads
     val mail: app.velin.core.domain.MailRepository = reads
     val auth: AuthRepository = repository
+    private val pushes = BackendPushRepository(repository) { account ->
+        store.all().firstOrNull { it.user == account.value.value }?.let { c ->
+            val engine = engine(c)
+            try { ActiveSdkSession(engine.resume(SessionCredentials.internalAccount(c.login, c.user, c.token, c.encryptedKey)), engine).let { PushSession(it.mail, it) } }
+            catch (e: Throwable) { engine.close(); throw e }
+        }
+    }
+    val push: app.velin.core.domain.PushRepository = pushes
     init {
         scope.launch { repository.initialize() }
         scope.launch {
@@ -61,7 +73,7 @@ class VelinBackend(context: Context, readSource: MailReadSource? = null) {
         events.events.collect { event ->
             when (event) {
                 is SyncEvent.Connected -> reads.connected(account, event.replay)
-                is SyncEvent.Batch -> reads.apply(account, event)
+                is SyncEvent.Batch -> { reads.apply(account, event); pushes.changed(account, event) }
                 SyncEvent.CaughtUp -> reads.caughtUp(account)
             }
         }

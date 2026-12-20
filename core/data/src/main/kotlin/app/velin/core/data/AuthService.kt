@@ -56,9 +56,11 @@ internal class AuthService(private val baseUrl: String, private val transport: B
             json("1756" to "0", "1757" to sessionAssociation(token))) }
         catch (e: ProtocolException.Http) { if (e.status != 404 && e.status != 423) throw e }
     }
-    suspend fun revoke(token: String) {
+    /** LoginFacade.ts:618-633: [pushIdentifier] lets the server delete this device's push identifier with the session. */
+    suspend fun revoke(token: String, pushIdentifier: String? = null) {
         val ids = sessionIds(token)
-        try { request("$baseUrl/rest/sys/Session/${ids[0]}/${ids[1]}", RequestMethod.DELETE, null, token) }
+        val query = pushIdentifier?.let { "?pushIdentifier=" + URLEncoder.encode(it, "UTF-8") } ?: ""
+        try { request("$baseUrl/rest/sys/Session/${ids[0]}/${ids[1]}$query", RequestMethod.DELETE, null, token) }
         catch (_: ProtocolException.Unauthorized) { }
         catch (e: ProtocolException.Http) { if (e.status != 404) throw e }
     }

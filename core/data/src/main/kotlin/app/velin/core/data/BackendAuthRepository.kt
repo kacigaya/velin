@@ -27,6 +27,8 @@ internal class BackendAuthRepository(
     /** Deletes saved mail after the account is removed from this device. */
     private val forgetSavedMail: suspend (AccountId) -> Unit = {},
     private val retryDelay: suspend (Long) -> Unit = { delay(it) },
+    /** This device's push identifier when the user registered it. Sign-out deletes it on the server. */
+    private val pushIdentifier: (String) -> String? = { null },
 ) : AuthRepository, SessionReadAccess {
     private val mutableState = MutableStateFlow<AuthState>(AuthState.Credentials(emptyList(), busy = true))
     override val state: StateFlow<AuthState> = mutableState.asStateFlow()
@@ -279,7 +281,7 @@ internal class BackendAuthRepository(
         mutex.withLock {
             try {
                 val c = store.all().firstOrNull { it.user == account.value.value }
-                if (c != null) service.revoke(c.token)
+                if (c != null) service.revoke(c.token, pushIdentifier(c.user))
                 store.remove(account.value.value)
                 if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
                 if (mutableState.value !is AuthState.Active && pending == null) credentials()
