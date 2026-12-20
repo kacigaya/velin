@@ -97,6 +97,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.velin.core.designsystem.component.SenderAvatar
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Failure
 import app.velin.core.domain.NewAttachment
@@ -155,6 +157,8 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
     is Failure.SendBlocked -> when (failure.reason) {
         SendBlockReason.KeyMismatch -> R.string.composer_error_key_changed
         SendBlockReason.RecipientNotFound -> R.string.composer_error_not_found
+        SendBlockReason.PasswordMissing -> R.string.composer_error_password_missing
+        SendBlockReason.SharedMailbox -> R.string.composer_error_shared_mailbox
     }
     is Failure.RecipientResolution -> when (failure.reason) {
         RecipientResolutionReason.RateLimited -> R.string.composer_error_rate_limited
@@ -163,8 +167,6 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
         RecipientResolutionReason.InvalidAddress, RecipientResolutionReason.InvalidKeyData -> R.string.composer_error_lookup
     }
     is Failure.Unsupported -> when (failure.reason) {
-        UnsupportedReason.ExternalRecipient -> R.string.composer_error_external
-        UnsupportedReason.NonConfidentialSend -> R.string.composer_error_not_confidential
         UnsupportedReason.Attachments -> R.string.composer_error_attachments
         else -> null
     }
@@ -186,12 +188,25 @@ data class ComposerUiState(
     val uploading: Boolean = false,
     val canSend: Boolean = false,
     val recipientKey: RecipientKeyUi? = null,
+    /** The open send-later dialog. */
+    val schedule: ScheduleUi? = null,
 )
+
+enum class ScheduleError { TooSoon, TooLate }
+
+/** [initialMillis] is the suggested send time. [error] explains why the picked time was refused. */
+@Immutable
+data class ScheduleUi(val initialMillis: Long, val error: ScheduleError? = null)
 
 sealed interface ComposerEvent {
     data object Close : ComposerEvent
     data object Send : ComposerEvent
+    /** Opens the send-later dialog. */
     data object SendLater : ComposerEvent
+    data class ScheduleSend(val at: java.time.Instant) : ComposerEvent
+    data object CancelSchedule : ComposerEvent
+    /** The app went to the background: save now, the process may be stopped. */
+    data object Background : ComposerEvent
     data object Attach : ComposerEvent
     data object DiscardDraft : ComposerEvent
     data class SelectSender(val address: String) : ComposerEvent
@@ -317,6 +332,8 @@ fun ComposerScreen(
         }
     }
     state.recipientKey?.let { RecipientKeySheet(it, onEvent) }
+    state.schedule?.let { ScheduleSendDialog(it, onEvent) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onEvent(ComposerEvent.Background) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

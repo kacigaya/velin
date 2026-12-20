@@ -51,6 +51,7 @@ import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWE
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -197,6 +198,24 @@ private fun MailApp(
     var signingOut by remember { mutableStateOf(false) }
     val tooManyLabels = stringResource(MailR.string.too_many_labels)
     val mailSent = stringResource(MailR.string.composer_sent)
+    val mailScheduled = stringResource(MailR.string.composer_scheduled)
+    // EditorFacade UNDO_SEND_TIMEOUT is 10 s, the long snackbar duration. Undo stops the send and reopens the draft.
+    suspend fun showSent(sent: ComposerEffect.Sent) {
+        val undo = sent.undo
+        if (undo == null) {
+            snackbar.showSnackbar(if (sent.scheduled) mailScheduled else mailSent)
+            return
+        }
+        val result = snackbar.showSnackbar(mailSent, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result != SnackbarResult.ActionPerformed) {
+            mail.markResponded(account.id, undo.receipt.mail)
+            return
+        }
+        when (val cancelled = mail.cancelSend(account.id, undo.receipt.mail, undo.receipt.sendJob)) {
+            is Outcome.Success -> backStack.showComposer(ComposerRoute(undo.draftId))
+            is Outcome.Failed -> snackbar.showSnackbar(composerFailureMessage(cancelled.failure)?.let(context::getString) ?: actionFailed)
+        }
+    }
     val noViewer = stringResource(MailR.string.reader_no_viewer)
     val attachmentSaved = stringResource(R.string.attachment_saved)
     val attachmentNotSaved = stringResource(R.string.attachment_not_saved)
@@ -476,7 +495,8 @@ private fun MailApp(
                     }
                 }) { route ->
                     val viewModel = viewModel(key = "composer-${route.draftId}-${route.respondTo}-${route.kind}") {
-                        ComposerViewModel(account, mailbox, mail, route.draftId, route.respondTo, route.kind ?: ResponseKind.Reply)
+                        ComposerViewModel(account, mailbox, mail, route.draftId, route.respondTo, route.kind ?: ResponseKind.Reply,
+                            createSavedStateHandle())
                     }
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -493,7 +513,7 @@ private fun MailApp(
                         viewModel.effects.collect { effect ->
                             when (effect) {
                                 ComposerEffect.Close -> backStack.remove(route)
-                                ComposerEffect.Sent -> scope.launch { snackbar.showSnackbar(mailSent) }
+                                is ComposerEffect.Sent -> scope.launch { showSent(effect) }
                                 ComposerEffect.PickFiles -> picker.launch(arrayOf("*/*"))
                                 ComposerEffect.AttachmentsTooLarge -> scope.launch {
                                     snackbar.showSnackbar(context.getString(MailR.string.composer_attachments_too_large))

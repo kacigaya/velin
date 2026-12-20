@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.velin.core.domain.Account
@@ -26,12 +27,19 @@ import app.velin.core.domain.RecipientResolutionReason
 import app.velin.core.domain.RecipientType
 import app.velin.core.domain.ResponseKind
 import app.velin.core.domain.SavedDraft
+import app.velin.core.domain.SendOptions
+import app.velin.core.domain.SendReceipt
 import app.velin.core.domain.SendBlockReason
 import app.velin.core.domain.SenderAlias
 import app.velin.feature.mail.model.AttachmentUi
 import app.velin.feature.mail.model.RecipientUi
 import app.velin.feature.mail.model.entityIdOf
 import app.velin.feature.mail.model.toUi
+import app.velin.feature.mail.model.toUiId
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -58,13 +66,17 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface ComposerEffect {
     data object Close : ComposerEffect
-    data object Sent : ComposerEffect
+    /** [undo] is set while the server holds the mail; undo then reopens [UndoSend.draftId]. */
+    data class Sent(val undo: UndoSend? = null, val scheduled: Boolean = false) : ComposerEffect
     data class Failed(val failure: Failure) : ComposerEffect
     data object PickFiles : ComposerEffect
     data object AttachmentsTooLarge : ComposerEffect
 }
 
 private class PendingFile(val id: String, val file: NewAttachment)
+
+/** An undoable send: cancel [receipt] to stop it, then reopen the draft [draftId] (UI id). */
+data class UndoSend(val receipt: SendReceipt, val draftId: String)
 
 /**
  * Composer state and draft lifecycle. The draft autosaves [AUTOSAVE_DELAY_MS] after the last
@@ -80,6 +92,10 @@ class ComposerViewModel(
     /** UI id of the mail to reply to or forward with [responseKind]. Ignored when [draftToOpen] is set. */
     respondTo: String? = null,
     responseKind: ResponseKind = ResponseKind.Reply,
+    /** Keeps the draft id across process death, so the composer reopens the saved draft. Never holds mail content. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val clock: () -> Instant = Instant::now,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
     val subject = TextFieldState()
     val body = TextFieldState()
@@ -106,6 +122,7 @@ class ComposerViewModel(
     private val passwords = MutableStateFlow(emptyMap<String, String>())
     private val query = MutableStateFlow<String?>(null)
     private val sending = MutableStateFlow(false)
+    private val schedule = MutableStateFlow<ScheduleUi?>(null)
     private val recipientKey = MutableStateFlow<RecipientKeyUi?>(null)
     /** Lowercase addresses whose fingerprint the user rejected. They block sending until removed. */
     private val rejected = MutableStateFlow(emptySet<String>())
@@ -125,8 +142,8 @@ class ComposerViewModel(
         combine(recipients, resolving, rejected, ::Triple),
         combine(confidential, passwords, combine(attachments, pending, uploading, ::Triple), ::Triple),
         suggestions,
-        combine(sending, recipientKey, ::Pair),
-    ) { (all, chosen), (fields, inFlight, rejectedKeys), (isConfidential, externalPasswords, files), suggested, (isSending, key) ->
+        combine(sending, recipientKey, schedule, ::Triple),
+    ) { (all, chosen), (fields, inFlight, rejectedKeys), (isConfidential, externalPasswords, files), suggested, (isSending, key, scheduling) ->
         val (saved, picked, isUploading) = files
         val active = all.filter { it.enabled }
         val from = chosen ?: active.firstOrNull()
@@ -151,13 +168,16 @@ class ComposerViewModel(
                 everyone.none { it.invalid || it.keyState == RecipientKeyState.Mismatch || it.address.address.lowercase() in rejectedKeys } &&
                 inFlight.isEmpty() && passwordsComplete && !isSending,
             recipientKey = key,
+            schedule = scheduling,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ComposerUiState())
 
     init {
         viewModelScope.launch {
-            if (draftToOpen != null) {
-                when (val loaded = mail.loadDraft(account.id, MailId(entityIdOf(draftToOpen)))) {
+            val restored = savedState.get<String>(DRAFT_KEY)
+            val open = restored ?: draftToOpen
+            if (open != null) {
+                when (val loaded = mail.loadDraft(account.id, MailId(entityIdOf(open)))) {
                     is Outcome.Success -> fill(loaded.value)
                     is Outcome.Failed -> effectChannel.send(ComposerEffect.Failed(loaded.failure))
                 }
@@ -247,7 +267,10 @@ class ComposerViewModel(
             ComposerEvent.Attach -> effectChannel.trySend(ComposerEffect.PickFiles)
             is ComposerEvent.AddAttachments -> addAttachments(event.files)
             is ComposerEvent.RemoveAttachment -> removeAttachment(event.id)
-            ComposerEvent.SendLater -> effectChannel.trySend(ComposerEffect.Failed(Failure.Unsupported))
+            ComposerEvent.SendLater -> if (state.value.canSend) schedule.value = ScheduleUi(defaultSendAt().toEpochMilli())
+            is ComposerEvent.ScheduleSend -> scheduleSend(event.at)
+            ComposerEvent.CancelSchedule -> schedule.value = null
+            ComposerEvent.Background -> viewModelScope.launch { if (edited && !sending.value && hasContent()) report(save()) }
         }
     }
 
@@ -379,7 +402,27 @@ class ComposerViewModel(
         fields.mapValues { (_, list) -> list.map { if (it.address.address.equals(address, ignoreCase = true)) change(it) else it } }
     }
 
-    private fun send() {
+    /** SendMailModel.ts:910: tomorrow at 08:00. */
+    private fun defaultSendAt(): Instant = clock().atZone(zone).toLocalDate().plusDays(1).atTime(LocalTime.of(8, 0)).atZone(zone).toInstant()
+
+    /** SendMailModel.ts:944: at least 2 minutes and at most 31 days ahead. The server checks again. */
+    private fun scheduleSend(at: Instant) {
+        val current = schedule.value ?: return
+        val now = clock()
+        val error = when {
+            at < now + Duration.ofMinutes(SEND_LATER_MIN_MINUTES) -> ScheduleError.TooSoon
+            at > now + Duration.ofDays(SEND_LATER_MAX_DAYS) -> ScheduleError.TooLate
+            else -> null
+        }
+        if (error != null) {
+            schedule.value = current.copy(error = error)
+            return
+        }
+        schedule.value = null
+        send(at)
+    }
+
+    private fun send(sendAt: Instant? = null) {
         if (!state.value.canSend || sending.value || rejected.value.isNotEmpty()) return
         sending.value = true
         viewModelScope.launch {
@@ -390,13 +433,19 @@ class ComposerViewModel(
                 sending.value = false
                 return@launch
             }
-            val outcome = if (saved is Outcome.Success) mail.sendDraft(account.id, saved.value.id) else saved.toUnitOutcome()
+            // Passwords go only to this send; they are never saved with the draft.
+            val options = SendOptions(passwords.value.filterValues { it.isNotBlank() }, sendAt, allowUndo = true)
+            val outcome = if (saved is Outcome.Success) mail.sendDraft(account.id, saved.value.id, options) else saved.toReceiptOutcome()
             when (outcome) {
                 is Outcome.Success -> {
+                    val receipt = outcome.value
                     // Best effort, like the automatic mark-read: the mail is already sent. Sending stays on until the
-                    // composer closes, so the sent draft cannot be sent again meanwhile.
-                    if (saved is Outcome.Success) mail.markResponded(account.id, saved.value.id.value)
-                    effectChannel.send(ComposerEffect.Sent)
+                    // composer closes, so the sent draft cannot be sent again meanwhile. An undoable send marks the
+                    // previous mail only after the undo time, as upstream does.
+                    if (receipt.sendJob == null) mail.markResponded(account.id, receipt.mail)
+                    savedState.remove<String>(DRAFT_KEY)
+                    val undo = receipt.takeIf { it.sendJob != null }?.let { UndoSend(it, it.mail.value.toUiId()) }
+                    effectChannel.send(ComposerEffect.Sent(undo, scheduled = sendAt != null))
                     effectChannel.send(ComposerEffect.Close)
                 }
                 is Outcome.Failed -> {
@@ -417,6 +466,7 @@ class ComposerViewModel(
                 when (blocked.reason) {
                     SendBlockReason.KeyMismatch -> it.copy(keyState = RecipientKeyState.Mismatch)
                     SendBlockReason.RecipientNotFound -> it.copy(invalid = true)
+                    SendBlockReason.PasswordMissing, SendBlockReason.SharedMailbox -> it
                 }
             }
         }
@@ -450,7 +500,8 @@ class ComposerViewModel(
             bcc = fields.getValue(RecipientField.Bcc),
             subject = subject.text.toString(),
             plainText = body.text.toString(),
-            confidential = confidential.value,
+            // SendMailModel.ts:897: mail without external recipients is always confidential.
+            confidential = confidential.value || fields.values.flatten().none { it.type == RecipientType.External },
             attachments = kept,
             scheduledSendAt = null,
             htmlBody = originalHtml,
@@ -463,11 +514,13 @@ class ComposerViewModel(
         val persistence = (outcome as? Outcome.Failed)?.failure as? Failure.DraftPersistence
         persistence?.let {
             draftId.value = it.id
+            savedState[DRAFT_KEY] = it.id.value.value.toUiId()
             response = null
         }
         val saved = (outcome as? Outcome.Success)?.value ?: persistence?.saved
         if (saved != null) {
             draftId.value = saved.id
+            savedState[DRAFT_KEY] = saved.id.value.value.toUiId()
             response = null
             if (upload) {
                 attachments.value = saved.attachments
@@ -489,6 +542,9 @@ class ComposerViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
         const val AUTOSAVE_DELAY_MS = 2_000L
         const val PENDING_PREFIX = "new:"
+        const val DRAFT_KEY = "draftId"
+        const val SEND_LATER_MIN_MINUTES = 2L
+        const val SEND_LATER_MAX_DAYS = 31L
     }
 }
 
@@ -514,8 +570,8 @@ private fun Recipient.toUi(inFlight: Set<String>, rejected: Set<String>) = Compo
     trust = toTrust(),
 )
 
-private fun Outcome<SavedDraft>.toUnitOutcome(): Outcome<Unit> = when (this) {
-    is Outcome.Success -> Outcome.Success(Unit)
+private fun Outcome<SavedDraft>.toReceiptOutcome(): Outcome<SendReceipt> = when (this) {
+    is Outcome.Success -> Outcome.Success(SendReceipt(value.id.value))
     is Outcome.Failed -> this
 }
 

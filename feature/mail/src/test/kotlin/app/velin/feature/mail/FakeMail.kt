@@ -116,8 +116,11 @@ internal class FakeMailRepo : MailRepository {
         return Outcome.Success(Unit)
     }
     var storedDraft: Draft? = null
-    override suspend fun loadDraft(account: AccountId, id: MailId): Outcome<Draft> =
-        storedDraft?.let { Outcome.Success(it) } ?: Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
+    val loadedDrafts = mutableListOf<MailId>()
+    override suspend fun loadDraft(account: AccountId, id: MailId): Outcome<Draft> {
+        loadedDrafts += id
+        return storedDraft?.let { Outcome.Success(it) } ?: Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
+    }
     var response: Outcome<Draft> = Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
     val responseCalls = mutableListOf<Pair<MailId, app.velin.core.domain.ResponseKind>>()
     override suspend fun prepareResponse(account: AccountId, previous: MailId, kind: app.velin.core.domain.ResponseKind) =
@@ -142,7 +145,14 @@ internal class FakeMailRepo : MailRepository {
         return Outcome.Success(app.velin.core.domain.SavedDraft(id,
             kept + draft.newAttachments.map { stored(it.name, it.mimeType, it.bytes.size.toLong()) }))
     }
-    var sendOutcome: Outcome<Unit> = Outcome.Success(Unit)
+    /** Null sends succeed with a receipt for the sent draft. */
+    var sendOutcome: Outcome<app.velin.core.domain.SendReceipt>? = null
+    val sendOptions = mutableListOf<app.velin.core.domain.SendOptions>()
+    val cancelled = mutableListOf<Pair<MailId, app.velin.core.domain.EntityId?>>()
+    override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: app.velin.core.domain.EntityId?): Outcome<Unit> {
+        cancelled += mail to sendJob
+        return Outcome.Success(Unit)
+    }
     val responded = mutableListOf<MailId>()
     var respondGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun markResponded(account: AccountId, sent: MailId): Outcome<Unit> {
@@ -150,9 +160,10 @@ internal class FakeMailRepo : MailRepository {
         if (sent in responseDrafts) responded += sent
         return Outcome.Success(Unit)
     }
-    override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> {
+    override suspend fun sendDraft(account: AccountId, id: DraftId, options: app.velin.core.domain.SendOptions): Outcome<app.velin.core.domain.SendReceipt> {
         sentDrafts += id
-        return sendOutcome
+        sendOptions += options
+        return sendOutcome ?: Outcome.Success(app.velin.core.domain.SendReceipt(id.value))
     }
     var fingerprint: Outcome<String> = Outcome.Success("ab".repeat(32))
     val verifications = mutableListOf<Pair<String, String>>()

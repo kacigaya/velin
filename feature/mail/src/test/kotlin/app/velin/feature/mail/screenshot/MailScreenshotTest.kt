@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import app.velin.feature.mail.composer.ComposerRecipientUi
 import app.velin.feature.mail.composer.ComposerScreen
 import app.velin.feature.mail.composer.ComposerUiState
+import app.velin.feature.mail.composer.ScheduleSendDialog
+import app.velin.feature.mail.composer.ScheduleUi
 import app.velin.feature.mail.mailbox.FolderPane
 import app.velin.feature.mail.model.AttachmentUi
 import app.velin.feature.mail.model.RecipientUi
@@ -173,6 +175,11 @@ class MailScreenshotTest {
             compose.mainClock.advanceTimeBy(SETTLE_MS)
             captureScreenRoboImage("build/outputs/roborazzi/${name}_$theme.png")
         }
+    }
+
+    @Test
+    fun sendLaterDialog() = captureScreen("send_later") {
+        ScheduleSendDialog(ScheduleUi(java.time.Instant.now().plus(java.time.Duration.ofDays(1)).toEpochMilli()), onEvent = {})
     }
 
     @Test

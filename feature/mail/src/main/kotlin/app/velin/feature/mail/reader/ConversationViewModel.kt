@@ -129,8 +129,15 @@ class ConversationViewModel(
             is ConversationEvent.RetryBody -> viewModelScope.launch {
                 report(mail.load(account.id, MailId(entityIdOf(event.messageId))))
             }
-            // Cancelling a scheduled send needs a domain operation that M6 adds.
-            is ConversationEvent.CancelScheduledSend -> effectChannel.trySend(ConversationEffect.ActionFailed(Failure.Unsupported))
+            // MailViewerViewModel.ts:372: the server stops delivery and returns the mail to Drafts.
+            is ConversationEvent.CancelScheduledSend -> viewModelScope.launch {
+                val outcome = mail.cancelSend(account.id, MailId(entityIdOf(event.messageId)))
+                report(outcome)
+                if (outcome is Outcome.Success) {
+                    mailbox.sync(account.id)
+                    effectChannel.send(ConversationEffect.Close)
+                }
+            }
         }
     }
 
