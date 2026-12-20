@@ -35,18 +35,18 @@ Never commit the keystore. `.gitignore` excludes `*.jks`, `*.keystore` and `*.p1
 
 ## Make a release
 
-1. Set `versionName` and increase `versionCode` in `app/build.gradle.kts`.
+1. Set `versionName` to the tag without the leading `v`, for example `0.9.0-alpha.2`, and increase `versionCode` in `app/build.gradle.kts`.
 2. Move the `## Unreleased` entries of `CHANGELOG.md` to a new `## <version>` section. `<version>` is the tag without the leading `v`, for example `## 0.9.0-alpha.2`.
 3. Write the release notes in `docs/releases/v<version>.md`. Without this file, GitHub generates notes from the commits.
 4. Commit and push. Wait for CI to pass.
 5. Tag and push the tag:
 
    ```sh
-   git tag v0.1.0-alpha
-   git push origin v0.1.0-alpha
+   git tag v0.1.0-alpha.1
+   git push origin v0.1.0-alpha.1
    ```
 
-The tag must be `v<versionName>` or `v<versionName>-<suffix>`. A tag with a suffix makes a pre-release. The workflow then:
+The tag must be `v<versionName>`. The About screen links the release of that tag. Use `X.Y.Z`, or `X.Y.Z-alpha.N`, `-beta.N` or `-rc.N` for a pre-release. A tag with a suffix makes a pre-release. The workflow then:
 
 1. Checks the tag against `versionName`, and checks that `CHANGELOG.md` has a section for the tag.
 2. Builds the native Tuta SDK from the pinned release and runs all tests.

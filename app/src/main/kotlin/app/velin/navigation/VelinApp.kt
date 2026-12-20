@@ -1,5 +1,7 @@
 package app.velin.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.res.painterResource
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
@@ -58,10 +60,11 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import app.kit.ui.openLink
 import app.velin.R
 import app.velin.settings.Appearance
-import androidx.core.net.toUri
-import app.velin.core.designsystem.component.StatusMessage
+import app.velin.settings.UpdateStore
+import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
 import app.velin.core.domain.Account
@@ -113,14 +116,19 @@ interface AppGraph {
 }
 
 @Composable
-fun VelinApp(graph: AppGraph, appearance: Appearance = Appearance(), onAppearanceChange: (Appearance) -> Unit = {}) {
+fun VelinApp(
+    graph: AppGraph,
+    appearance: Appearance = Appearance(),
+    onAppearanceChange: (Appearance) -> Unit = {},
+    updates: UpdateStore? = null,
+) {
     val authState by graph.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val mailbox = graph.mailbox
     val mail = graph.mail
     when (val state = authState) {
         null -> Unit // First emission is immediate; nothing to draw before it.
         is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange)
+            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates)
         } else {
             SignedInWithoutMail(state.account, graph.auth)
         }
@@ -141,7 +149,9 @@ private fun MailApp(
     mail: MailRepository,
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
+    updates: UpdateStore?,
 ) {
+    LaunchedEffect(updates) { updates?.checkAtLaunch() }
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
         MailboxViewModel(account, mailbox, mail)
     }
@@ -319,7 +329,8 @@ private fun MailApp(
                         detailPlaceholder = {
                             MailPaneCard(rounded = true) {
                                 StatusMessage(
-                                    icon = VelinIcons.Mail,
+                                    modifier = Modifier.fillMaxSize(),
+                                    icon = painterResource(VelinIcons.Mail),
                                     title = stringResource(R.string.no_mail_selected),
                                     iconShape = MaterialShapes.Cookie12Sided.toShape(),
                                 )
@@ -509,6 +520,7 @@ private fun MailApp(
                         snackbar = snackbar,
                         appearance = appearance,
                         onAppearanceChange = onAppearanceChange,
+                        updates = updates,
                         onBack = { backStack.removeLastOrNull() },
                         onAbout = { if (backStack.lastOrNull() == SettingsRoute) backStack.add(AboutRoute) },
                         onDisplaySettings = { openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS) },
@@ -528,7 +540,7 @@ private fun MailApp(
                 entry<AboutRoute> {
                     AboutScreen(
                         onBack = { backStack.removeLastOrNull() },
-                        onOpenLink = { openLink(context, it.toUri()) },
+                        onOpenLink = { openLink(context, it) },
                         onAppLicense = { if (backStack.lastOrNull() == AboutRoute) backStack.add(AppLicenseRoute) },
                         onLicenses = { if (backStack.lastOrNull() == AboutRoute) backStack.add(LicensesRoute) },
                     )
@@ -581,7 +593,8 @@ private fun MailPaneCard(rounded: Boolean, modifier: Modifier = Modifier, conten
 private fun SignedInWithoutMail(account: Account, auth: AuthRepository) {
     val scope = rememberCoroutineScope()
     StatusMessage(
-        icon = VelinIcons.Mail,
+        modifier = Modifier.fillMaxSize(),
+        icon = painterResource(VelinIcons.Mail),
         title = stringResource(R.string.signed_in_as, account.address.address),
         body = stringResource(R.string.mail_not_available_yet),
         actionLabel = stringResource(R.string.sign_out),

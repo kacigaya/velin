@@ -38,6 +38,7 @@ android {
 
 dependencies {
     implementation(project(":core:designsystem"))
+    implementation(libs.kit.ui)
     implementation(project(":core:domain"))
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

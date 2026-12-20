@@ -18,7 +18,7 @@ The official Android app is a WebView shell around the TypeScript client. Its na
 | Module | Owner | Responsibility |
 |---|---|---|
 | `:app` | UI | Activity, theme root, navigation, adaptive shell, DI wiring. |
-| `:core:designsystem` | UI | Theme, color schemes, icons, shared components. |
+| `:core:designsystem` | UI | `VelinBrand` for kit's `KitTheme`, icons, the sender avatar, back-gesture progress. |
 | `:feature:auth` | UI | Sign-in, two-step verification, saved accounts. |
 | `:feature:mail` | UI | Mailbox list, folder pane, conversation reader, composer, ViewModels. |
 | `:core:domain` | Backend | Domain models and repository interfaces. Pure Kotlin. |
@@ -37,7 +37,7 @@ UI work and backend work have separate owners. UI covers screens, layouts, theme
 ## UI layer
 
 - **Screens are stateless.** Each screen takes a `UiState` and one `onEvent` callback. ViewModels map domain models to UI models (`feature/mail/model`). Screens never see Tuta entity types.
-- **Theme.** `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic color on Android 12 and later. Fallback schemes come from `tools/gen_color_schemes.py` for standard, medium, and high contrast. Android 14 and later select them from the system contrast setting.
+- **Theme.** `KitTheme` from kit with `VelinBrand`: `MaterialExpressiveTheme` with `MotionScheme.expressive()` and the Allo typeface. Dynamic color on Android 12 and later. Fallback schemes come from `kit/tools/gen_color_schemes.py` for standard, medium, and high contrast. Android 14 and later select them from the system contrast setting.
 - **Adaptive layout.** Below 840dp, folders open in a modal drawer. At 840dp and wider, the folder pane stays visible. Mail list and conversation use Navigation 3 list-detail scenes.
 - **Icons.** Material Symbols Rounded as vector drawables (Apache 2.0). Velin does not use the frozen `material-icons-extended` library.
 - **Accessibility.** Swipe actions also exist as accessibility actions. Rows merge semantics into one description. Status changes use live regions.

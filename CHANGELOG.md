@@ -9,6 +9,7 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 - The subject gets its own line. Status icons sit beside the time, and labels show on a line below, with their color.
 - Filter the list to unread mail or mail with attachments. The search bar is gone until search works.
+- Times follow the 12- or 24-hour setting of Android, also when you change it while Velin runs.
 
 ### Conversation
 
@@ -24,6 +25,12 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 - Choose the theme and turn wallpaper colors on or off in the app.
 - Rows that open Android settings say so. About Velin shows the version, the licenses, and the source code.
+- About Velin opens the release notes of the installed version, the issue tracker, and the privacy policy.
+- After you sign in, Velin checks GitHub for a new release once per start, and at most once a day after a successful check. It verifies the APK and opens the Android installer. Check by hand or turn the automatic check off in Settings.
+
+### Look
+
+- Text uses the Allo typeface. Velin shares its theme with the other kit apps.
 
 ## 0.9.0-alpha.2
 

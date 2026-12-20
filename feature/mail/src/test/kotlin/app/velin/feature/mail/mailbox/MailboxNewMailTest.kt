@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasScrollToIndexAction
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.feature.mail.screenshot.SampleMail
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Rule
@@ -27,7 +29,7 @@ class MailboxNewMailTest {
     private val newMail = SampleMail.mails.first().copy(id = "new", subject = "Just arrived")
 
     private fun show() = compose.setContent {
-        VelinTheme(darkTheme = false, dynamicColor = false) { MailboxScreen(state.value, onEvent = {}) }
+        KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) { MailboxScreen(state.value, onEvent = {}) }
     }
     private fun arrive() {
         state.value = state.value.copy(mails = (listOf(newMail) + older).toPersistentList())

@@ -6,8 +6,8 @@
 """Builds the README images in assets/readme/light/ and assets/readme/dark/.
 
 GitHub shows README SVGs as images, and an SVG image cannot load a font. So the script shapes
-each text with HarfBuzz and writes it as outlines of the Google Sans Flex font of the app
-(round terminals, as in VelinTheme). Colors come from the light and dark schemes in Color.kt.
+each text with HarfBuzz and writes it as outlines of the Allo font of the app (ROND 50, as in
+KitTheme). Colors come from the light and dark schemes in VelinBrand.kt.
 Icons are the Material Symbols vector drawables of the app, or Material Symbols Rounded
 (filled, 24 px) from google/material-design-icons in SYMBOLS.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import uharfbuzz as hb
 
-FONT = Path("core/designsystem/src/main/res/font/google_sans_flex.ttf")
+FONT = Path("kit/theme/src/main/res/font/allo_variable.ttf")
 DRAWABLES = [Path("core/designsystem/src/main/res/drawable"), Path("app/src/main/res/drawable")]
 OUT = Path("assets/readme")
 
@@ -90,7 +90,7 @@ def font(wght: int, size: float) -> hb.Font:
     key = (wght, min(144, max(6, round(size))))
     if key not in _fonts:
         f = hb.Font(_face)
-        f.set_variations({"wght": wght, "ROND": 100, "opsz": key[1], "wdth": 100, "slnt": 0})
+        f.set_variations({"wght": wght, "ROND": 50, "opsz": key[1]})
         _fonts[key] = f
     return _fonts[key]
 

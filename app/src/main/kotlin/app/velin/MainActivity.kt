@@ -1,8 +1,6 @@
 package app.velin
 
-import android.app.UiModeManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -11,12 +9,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.kit.theme.setAppNightMode
+import app.kit.update.UpdateDialog
+import app.kit.update.UpdateStrings
+import app.velin.core.designsystem.icon.VelinIcons
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.navigation.VelinApp
-import app.velin.settings.ThemeMode
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,17 +40,7 @@ class MainActivity : ComponentActivity() {
             }
             // On Android 12+ the system applies the choice to the activity theme too, so the window background and
             // the WebView's dark mode for mail bodies match it.
-            LaunchedEffect(appearance.theme) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(
-                        when (appearance.theme) {
-                            ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO
-                            ThemeMode.Light -> UiModeManager.MODE_NIGHT_NO
-                            ThemeMode.Dark -> UiModeManager.MODE_NIGHT_YES
-                        },
-                    )
-                }
-            }
+            LaunchedEffect(appearance.theme) { setAppNightMode(this@MainActivity, appearance.theme) }
             // The system bar icons follow the app theme, which can differ from the system theme.
             DisposableEffect(dark) {
                 enableEdgeToEdge(
@@ -52,8 +49,16 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            VelinTheme(darkTheme = dark, dynamicColor = appearance.wallpaperColors) {
-                VelinApp(graph, appearance, graph.appearance::update)
+            KitTheme(VelinBrand, appearance.theme, dynamicColor = appearance.wallpaperColors) {
+                VelinApp(graph, appearance, graph.appearance::update, graph.updates)
+                val updateState by graph.updates.controller.state.collectAsStateWithLifecycle()
+                UpdateDialog(
+                    state = updateState,
+                    strings = updateStrings(),
+                    icon = painterResource(VelinIcons.Download),
+                    onUpdate = graph.updates.controller::install,
+                    onDismiss = graph.updates.controller::dismiss,
+                )
             }
         }
     }
@@ -63,4 +68,20 @@ class MainActivity : ComponentActivity() {
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
+}
+
+@Composable
+private fun updateStrings(): UpdateStrings {
+    val resources = LocalResources.current
+    return UpdateStrings(
+        title = { resources.getString(R.string.update_title, it) },
+        message = stringResource(R.string.update_message, BuildConfig.VERSION_NAME),
+        update = stringResource(R.string.update_update),
+        install = stringResource(R.string.update_install),
+        tryAgain = stringResource(R.string.update_try_again),
+        later = stringResource(R.string.update_later),
+        cancel = stringResource(R.string.settings_cancel),
+        downloading = { resources.getString(R.string.update_downloading, it) },
+        failed = stringResource(R.string.update_failed),
+    )
 }

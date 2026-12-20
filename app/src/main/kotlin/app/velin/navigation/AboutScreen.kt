@@ -10,10 +10,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.kit.ui.AboutDeveloperRow
 import app.kit.ui.AboutLinkRow
+import app.kit.ui.AboutWhatsNewButton
 import app.kit.ui.LicenseEntry
 import app.kit.ui.LicenseGroup
 import app.kit.ui.LicenseTextScreen
 import app.kit.ui.LicensesScreen
+import app.kit.ui.ProjectLinks
 import app.kit.ui.SettingsGroup
 import app.velin.BuildConfig
 import app.velin.R
@@ -23,7 +25,7 @@ import kotlinx.coroutines.withContext
 import app.kit.ui.AboutScreen as KitAboutScreen
 
 private const val DEVELOPER_URL = "https://github.com/kacigaya"
-private const val SOURCE_URL = "https://github.com/kacigaya/velin"
+private val Links = ProjectLinks("https://github.com/kacigaya/velin", BuildConfig.VERSION_NAME)
 
 @Composable
 internal fun AboutScreen(
@@ -42,6 +44,9 @@ internal fun AboutScreen(
         backIcon = painterResource(VelinIcons.ArrowBack),
         backLabel = stringResource(R.string.about_back),
         onBack = onBack,
+        action = {
+            AboutWhatsNewButton(stringResource(R.string.about_whats_new), openIcon, onClick = { onOpenLink(Links.release) })
+        },
     ) {
         item(key = "developer") {
             SettingsGroup(title = stringResource(R.string.about_developer)) {
@@ -50,6 +55,28 @@ internal fun AboutScreen(
                     summary = stringResource(R.string.about_developer_summary),
                     openIcon = openIcon,
                     onClick = { onOpenLink(DEVELOPER_URL) },
+                )
+            }
+        }
+        item(key = "help") {
+            SettingsGroup(title = stringResource(R.string.about_help)) {
+                AboutLinkRow(
+                    title = stringResource(R.string.about_issues),
+                    summary = stringResource(R.string.about_issues_link),
+                    openIcon = openIcon,
+                    icon = painterResource(R.drawable.ic_issue),
+                    index = 0,
+                    count = 2,
+                    onClick = { onOpenLink(Links.issues) },
+                )
+                AboutLinkRow(
+                    title = stringResource(R.string.about_privacy),
+                    summary = stringResource(R.string.about_privacy_summary),
+                    openIcon = openIcon,
+                    icon = painterResource(R.drawable.ic_privacy),
+                    index = 1,
+                    count = 2,
+                    onClick = { onOpenLink(Links.privacy) },
                 )
             }
         }
@@ -62,7 +89,7 @@ internal fun AboutScreen(
                     icon = painterResource(R.drawable.ic_code),
                     index = 0,
                     count = 3,
-                    onClick = { onOpenLink(SOURCE_URL) },
+                    onClick = { onOpenLink(Links.source) },
                 )
                 AboutLinkRow(
                     title = stringResource(R.string.about_app_license),

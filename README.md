@@ -74,8 +74,8 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you cloned w
 <details>
 <summary><b>Technical specifications</b></summary>
 
-- **Core platform**: Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, target SDK 37, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
-- **UI & design**: Jetpack Compose with `MaterialExpressiveTheme`, Navigation 3, and adaptive list-detail layouts from `androidx.compose.material3.adaptive`. Dynamic color on Android 12 and later, and a tonal palette from seed `#3D5A98` below that. Google Sans Flex ships with the app, with the roundness axis set to 100.
+- **Core platform**: Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, target SDK 37, min SDK 26 (Android 8.0). CPU types: `arm64-v8a` and `x86_64`.
+- **UI & design**: Jetpack Compose with `MaterialExpressiveTheme`, Navigation 3, and adaptive list-detail layouts from `androidx.compose.material3.adaptive`. Dynamic color on Android 12 and later, and a tonal palette from seed `#3D5A98` below that. The app uses the Allo typeface from kit.
 - **Cryptography**: the Tuta Rust SDK, pinned to a published Tuta release, built as an AAR with UniFFI Kotlin bindings. It does the entity cryptography and the key derivation. Session credentials go to the Android Keystore.
 - **Networking**: OkHttp against `https://app.tuta.com`, with the client version headers the server requires. A WebSocket event bus carries change events for sync.
 - **Storage**: an encrypted offline store keyed by the Android Keystore. Velin replays missed events after a reconnect.
@@ -111,7 +111,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you cloned w
 
 <h2 id="privacy"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-privacy.svg"><img src="assets/readme/light/h-privacy.svg" alt="Privacy"></picture></h2>
 
-Velin sends requests to one service only: your Tuta account server. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
+Velin sends requests to your Tuta account server, and to GitHub for the update check, which you can turn off. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
 
 - Your mail, folders, labels, drafts, and settings stay on your device and on your Tuta account server. Nothing goes anywhere else.
 - Saved mail sits in an encrypted store. The key is in the Android Keystore and does not leave the device.
@@ -122,6 +122,7 @@ Velin sends requests to one service only: your Tuta account server. It has no an
 | Service | Use | Data sent |
 |---|---|---|
 | [Tuta](https://app.tuta.com) (`app.tuta.com`) | Sign-in, mail, attachments, and live updates | Your address, the encrypted session and mail requests, and the IDs of the mail you open. Mail bodies and attachments travel encrypted as Tuta defines. |
+| [GitHub](https://github.com/kacigaya/velin/releases) (`api.github.com`) | Update check once per app start after sign-in (24 hours after the last successful check), the Check button, and update downloads | The user agent `Velin/<version>`. No account data. |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 

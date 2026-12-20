@@ -11,7 +11,8 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.feature.mail.screenshot.SampleMail
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ class MailboxRefreshTest {
         val state = mutableStateOf(if (startLoading) MailboxUiState() else loaded)
         var requests = 0
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 MailboxScreen(state.value, onEvent = {
                     if (it == MailboxEvent.Refresh) {
                         requests++

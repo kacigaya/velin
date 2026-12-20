@@ -8,13 +8,16 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
 import app.velin.core.domain.ElementId
+import app.velin.BuildConfig
 import app.velin.settings.Appearance
-import app.velin.settings.ThemeMode
+import app.velin.settings.UpdateStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,10 +26,12 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,7 +47,7 @@ class SettingsScreenTest {
         var about = 0
         var signOut = 0
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 SettingsScreen(
                     account, false, SnackbarHostState(), Appearance(), {}, {}, { about++ },
                     { display++ }, { accessibility++ }, { signOut++ },
@@ -71,7 +76,7 @@ class SettingsScreenTest {
     fun themeAndWallpaperColorsChangeTheAppearance() {
         var appearance by mutableStateOf(Appearance())
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 SettingsScreen(account, false, SnackbarHostState(), appearance, { appearance = it }, {}, {}, {}, {}, {})
             }
         }
@@ -85,6 +90,22 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun automaticUpdateCheckCanBeTurnedOff() {
+        val context = RuntimeEnvironment.getApplication()
+        val updates = UpdateStore(context)
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {}, updates)
+            }
+        }
+        compose.onNodeWithText("Velin ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not checked yet").assertIsDisplayed()
+        compose.onNodeWithText("Check automatically").performScrollTo().assertIsOn().performClick()
+        assertFalse(updates.autoCheck.value)
+        assertFalse(UpdateStore(context).autoCheck.value)
+    }
+
+    @Test
     fun light() = capture(false)
 
     @Test
@@ -92,8 +113,11 @@ class SettingsScreenTest {
 
     private fun capture(dark: Boolean) {
         compose.setContent {
-            VelinTheme(darkTheme = dark, dynamicColor = false) {
-                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {})
+            KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
+                SettingsScreen(
+                    account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
+                    UpdateStore(RuntimeEnvironment.getApplication()),
+                )
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_${if (dark) "dark" else "light"}.png")

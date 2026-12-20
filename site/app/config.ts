@@ -37,7 +37,7 @@ export const site: SiteConfig = {
   themeColor: { light: "#faf8ff", dark: "#121318" },
   screen: {
     src: "screen.jpg",
-    alt: "The Velin inbox: unread mail from Lena Fischer and Rail Europe above read mail, with a search field and a Compose button.",
+    alt: "The Velin inbox: unread mail from Lena Fischer and Rail Europe above read mail, with Unread and Attachments filters and a Compose button.",
     width: 564,
     height: 1222,
   },

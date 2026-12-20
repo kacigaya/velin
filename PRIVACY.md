@@ -1,6 +1,6 @@
 # Privacy policy
 
-This policy describes the Velin Android app. Velin is a mail client for Tuta accounts. It has no account of its own, no ads, no analytics, and no crash reporting. Its only Android permission is `INTERNET`.
+This policy describes the Velin Android app. Velin is a mail client for Tuta accounts. It has no account of its own, no ads, no analytics, and no crash reporting. Its Android permissions are `INTERNET`, and `REQUEST_INSTALL_PACKAGES` to install its own updates.
 
 ## Network requests
 
@@ -8,6 +8,10 @@ Velin talks to your Tuta account server, `https://app.tuta.com`. It sends no req
 
 - Attachments load from the file servers that the Tuta server names. Velin uses only HTTPS file servers.
 - If you allow remote images for a mail, the servers that host those images receive requests from your device.
+- The update check asks the GitHub API (`api.github.com`) for the releases of Velin. The request carries the user agent `Velin/<version>` and no account data. If you update, Velin downloads the APK and its checksum file from GitHub.
+  - The automatic check runs once each time Velin starts, and only after you sign in. After a successful check, the next one waits 24 hours. After a failed check, Velin tries again at the next start.
+  - The Check button in Settings asks GitHub at once.
+  - Turn off "Check automatically" in Settings to stop the automatic check.
 
 All requests use HTTPS. Cleartext traffic is off, and Velin trusts only the system certificate authorities.
 

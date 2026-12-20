@@ -8,7 +8,8 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.velin.core.designsystem.theme.VelinBrand
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,7 @@ class SignInPredictiveBackTest {
         val accounts = persistentListOf(SavedAccountUi("1", "first@example.com"), SavedAccountUi("2", "second@example.com"))
         compose.setContent {
             dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-            VelinTheme { SignInScreen(SignInUiState.Credentials(savedAccounts = accounts), onEvent = {}) }
+            KitTheme(VelinBrand) { SignInScreen(SignInUiState.Credentials(savedAccounts = accounts), onEvent = {}) }
         }
         dispatcher.addInput(input)
         compose.onNodeWithText("Use another account").performClick()

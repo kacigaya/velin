@@ -2,11 +2,10 @@ package app.velin.settings
 
 import android.content.Context
 import androidx.core.content.edit
+import app.kit.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-enum class ThemeMode { System, Light, Dark }
 
 data class Appearance(val theme: ThemeMode = ThemeMode.System, val wallpaperColors: Boolean = true)
 

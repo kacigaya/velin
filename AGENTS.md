@@ -25,7 +25,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 ## Layout
 
 - `app/`: activity, navigation, and adaptive shell. `VelinApplication` implements `AppGraph` by hand.
-- `core/designsystem/`: theme, color schemes, font, and shared components.
+- `core/designsystem/`: the Velin brand (`VelinBrand`), icons, and shared components. It exposes `app.kit:theme` to the feature modules.
 - `core/domain/`: domain models and repository interfaces. Pure Kotlin.
 - `core/data/`: repository implementations, offline store, and credential store.
 - `core/network/`: HTTP transport and the event bus.
@@ -33,7 +33,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 - `core/html/`: HTML mail sanitizer (jsoup).
 - `feature/auth/`, `feature/mail/`: sign-in, and the mailbox, reader, and composer.
 - `site/`: download website. `tools/`: repo scripts and the native SDK build. `docs/`: long-form documents.
-- `kit/`: shared Compose UI submodule. `:app` uses its About and license screens with the Velin theme, not `KitTheme`. Only `:app` depends on kit.
+- `kit/`: shared Compose UI submodule. `:core:designsystem` exposes `app.kit:theme`. `:app` and `:feature:mail` use `app.kit:ui`: status views, settings rows, About and license screens, links, and list dates.
 - `assets/`: logo, demo video, and README art. `licenses/`: third-party license texts.
 
 ## Architecture
@@ -44,7 +44,13 @@ See [architecture](docs/architecture.md). Dependency direction: `feature → dom
 
 ### Typography
 
-The app font is Google Sans Flex. It is bundled unmodified in `core/designsystem/src/main/res/font/google_sans_flex.ttf`, under the SIL Open Font License 1.1. `VelinTheme` sets it for the whole Material type scale, with the roundness axis (`ROND`) at 100. Keep `licenses/GoogleSansFlex-OFL.txt` with the font. The website uses `site/app/fonts/google-sans-flex.woff2`, under the same license.
+The app font is Allo. kit bundles it in `:theme` under the SIL Open Font License 1.1. `KitTheme` sets it for the whole Material type scale, with the roundness axis (`ROND`) at 50, the `KitBrand` default. The app theme is `KitTheme(VelinBrand)`. `VelinBrand.kt` in `core/designsystem` comes from kit's generator. Regenerate it instead of editing it:
+
+```sh
+uv run kit/tools/gen_color_schemes.py "#3D5A98" core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/VelinBrand.kt
+```
+
+The website uses `site/app/fonts/google-sans-flex.woff2`, under the SIL Open Font License 1.1. Keep `licenses/GoogleSansFlex-OFL.txt` with it.
 
 ### Open-source licenses
 
@@ -62,7 +68,7 @@ The header images, buttons, badges, feature cards, and section headings of `READ
 uv run tools/readme-art.py
 ```
 
-- The palette is copied from `lightScheme` and `darkScheme` in `Color.kt`. Copy it again when that file changes. The banner uses the launcher tile color `#2E4578` from `velin_brand.xml`.
+- The palette is copied from `light` and `dark` in `VelinBrand.kt`. Copy it again when that file changes. The banner uses the launcher tile color `#2E4578` from `velin_brand.xml`.
 - The features are in `FEATURES` of the script. Keep them in step with the features block of `site/app/config.ts`.
 - A text that does not fit its box stops the script. Shorten the text or change the layout.
 - `assets/demo.gif` (720x406, 10 fps, 96 colors, 20 px corners) comes from `assets/demo.mp4`. The corners are transparent, so they show the page background in light and dark. Make it again when the source changes:
@@ -97,16 +103,17 @@ The Android 15 redroid test device is at `127.0.0.1:5555`. Set `QEMU_LD_PREFIX=~
 
 Follow [Releasing Velin](docs/releasing.md). Wait for CI on `main` to pass before pushing the version tag.
 
-- The tag must be `v<versionName>` or `v<versionName>-<suffix>`. `CHANGELOG.md` must have a `## <tag without v>` section.
+- The tag must be `v<versionName>`, for example `v0.9.0-alpha.3`. The About "What's new" link opens the release of that tag. `CHANGELOG.md` must have a `## <tag without v>` section.
 - `CERT_SHA256` in `release.yml` pins the signer certificate. The release fails if the APK has another signer.
 - The Release workflow publishes the signed APK and `SHA256SUMS` to GitHub Releases. GitHub Pages rebuilds from that release.
+- The in-app update check (kit `:update`, wired in `app/src/main/kotlin/app/velin/settings/UpdateStore.kt`) reads those releases. It expects the assets `velin-v<versionName>.apk` and `SHA256SUMS`. If `release.yml` renames them, change `UpdateSource` too.
 
 ## Website
 
 The download site lives in `site/`. It is a Next.js static export, made from the `android-site` skill template.
 
 - Template version: `site/.template-version`. To update the site, follow "Update a site" in the `android-site` skill. Do not edit `globals.css` or other template files per app.
-- Content: `site/app/config.ts`. Colors: `site/app/tokens.css`. The 18 `--md-sys-color-*` values are copied from `lightScheme` and `darkScheme` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/Color.kt`. Copy them again when that file changes.
+- Content: `site/app/config.ts`. Colors: `site/app/tokens.css`. The 18 `--md-sys-color-*` values are copied from `light` and `dark` in `core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/VelinBrand.kt`. Copy them again when that file changes.
 - Logo: `npm run build` and `npm run dev` copy `assets/logo.svg` to `site/public/logo.svg`. The build also makes `og.png` (1200x630) and `apple-touch-icon.png` from the config, the logo, and the screenshot.
 - Phone screenshot: `site/public/screen.jpg` comes from `docs/screenshots/mailbox_light.png`. Make it again when the source changes, then set `screen.height` in `config.ts`:
 

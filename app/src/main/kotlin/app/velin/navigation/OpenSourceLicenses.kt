@@ -56,12 +56,12 @@ private val rustCratesMit = listOf(
 )
 
 internal val Components = listOf(
-    Component("kit", "690edc4", License.Gpl3),
+    Component("kit", "0d9e9e5", License.Gpl3),
     Component("Tuta SDK", "366.261105.0 · libtutasdk.so", License.Gpl3),
     Component("Jetpack Compose and Material 3", "BOM 2026.12.00", License.Apache2),
     Component("Material 3 adaptive", "1.3.0", License.Apache2),
     Component("AndroidX Core, Splashscreen, Activity, Lifecycle", "1.19.1 · 1.2.0 · 1.13.0 · 2.11.0", License.Apache2),
-    Component("Navigation 3, Navigation Event", "1.2.2 · 1.1.1", License.Apache2),
+    Component("Navigation 3, Navigation Event", "1.2.2 · 1.2.0", License.Apache2),
     Component(
         "AndroidX support libraries", null, License.Apache2,
         listOf(
@@ -75,18 +75,18 @@ internal val Components = listOf(
     Component("Material Symbols", "Rounded", License.Apache2),
     Component("Kotlin standard library", "2.5.0", License.Apache2),
     Component("Kotlin coroutines", "1.11.0", License.Apache2),
-    Component("kotlinx.serialization", "1.12.0", License.Apache2),
+    Component("kotlinx.serialization", "1.13.0", License.Apache2),
     Component("kotlinx.collections.immutable", "0.5.2", License.Apache2),
     Component("OkHttp", "5.5.1", License.Apache2),
     Component("Okio", "3.18.1", License.Apache2),
     Component("Guava ListenableFuture", "1.0", License.Apache2),
     Component("JSpecify", "1.0.0", License.Apache2),
     Component("JetBrains Java Annotations", "23.0.0", License.Apache2),
-    Component("JNA", "5.18.0 · libjnidispatch.so", License.Apache2),
+    Component("JNA", "5.19.1 · libjnidispatch.so", License.Apache2),
     Component("Rust standard library", "1.97.1", License.Apache2),
     Component("Tuta SDK Rust crates", null, License.Apache2, rustCratesApache),
-    Component("jsoup", "1.23.2", License.Mit),
-    Component("libffi", "JNA 5.18.0", License.Mit),
+    Component("jsoup", "1.24.1", License.Mit),
+    Component("libffi", "JNA 5.19.1", License.Mit),
     Component("Tuta SDK Rust crates", null, License.Mit, rustCratesMit),
     Component("UniFFI", "0.27.1", License.Mpl2),
     Component("Public Suffix List", "OkHttp 5.5.1", License.Mpl2),
@@ -97,7 +97,6 @@ internal val Components = listOf(
     Component("minicbor", "0.25.1", License.BlueOak),
     Component("unicode-ident", "1.0.18", License.Unicode3),
     Component("CLDR Windows time zones", "2021a", License.Unicode3),
-    Component("Google Sans Flex", "5.0", License.Ofl),
     Component("Allo", "1.204", License.Ofl),
     Component("IANA Time Zone Database", "2022a", License.PublicDomain),
 )

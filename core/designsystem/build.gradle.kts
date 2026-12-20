@@ -26,6 +26,7 @@ dependencies {
     api(libs.androidx.compose.material3)
     api(libs.androidx.compose.ui.tooling.preview)
     api(libs.androidx.navigationevent.compose)
+    api(libs.kit.theme)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
