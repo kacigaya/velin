@@ -22,6 +22,10 @@
     <string name="settings_accessibility">Contrast and accessibility</string>
     <string name="settings_in_android">Android settings</string>
     <string name="settings_privacy">Privacy</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_new_mail">New mail</string>
+    <string name="settings_notifications_summary">Notify while Velin is in the background</string>
+    <string name="settings_notifications_blocked">Turned off in Android settings</string>
     <string name="settings_remote_images">Remote images</string>
     <string name="settings_remote_images_summary">Blocked. You choose in each message.</string>
     <string name="settings_updates">Updates</string>

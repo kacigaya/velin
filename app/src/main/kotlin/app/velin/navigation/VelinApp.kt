@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.res.painterResource
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.Manifest
+import android.os.Build
 import android.provider.Settings
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.velin.core.notifications.PushNotifications
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -126,6 +130,7 @@ fun VelinApp(
     appearance: Appearance = Appearance(),
     onAppearanceChange: (Appearance) -> Unit = {},
     updates: UpdateStore? = null,
+    push: PushNotifications? = null,
 ) {
     val authState by graph.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val mailbox = graph.mailbox
@@ -133,7 +138,7 @@ fun VelinApp(
     when (val state = authState) {
         null -> Unit // First emission is immediate; nothing to draw before it.
         is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates)
+            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push)
         } else {
             SignedInWithoutMail(state.account, graph.auth)
         }
@@ -155,8 +160,20 @@ private fun MailApp(
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
     updates: UpdateStore?,
+    push: PushNotifications?,
 ) {
     LaunchedEffect(updates) { updates?.checkAtLaunch() }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) push?.start()
+    }
+    fun askNotificationPermission(): Boolean {
+        if (push == null || Build.VERSION.SDK_INT < 33 || push.permissionAsked) return false
+        push.permissionAsked = true
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        return true
+    }
+    // The first mailbox after sign-in is when new-mail notifications start to matter.
+    LaunchedEffect(push) { if (push != null && push.enabled.value && push.blocked) askNotificationPermission() }
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
         MailboxViewModel(account, mailbox, mail)
     }
@@ -220,6 +237,14 @@ private fun MailApp(
     val attachmentSaved = stringResource(R.string.attachment_saved)
     val attachmentNotSaved = stringResource(R.string.attachment_not_saved)
     val loadOlderFailed = stringResource(MailR.string.search_load_older_failed)
+
+    val openRequest = push?.openRequests?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(openRequest, account) {
+        val request = openRequest ?: return@LaunchedEffect
+        if (request.account != account.id.value.value) return@LaunchedEffect
+        push?.opened()
+        request.conversation?.let { if (backStack.lastOrNull() !is ComposerRoute) backStack.showDetail(ConversationRoute(it)) }
+    }
 
     LaunchedEffect(mailboxViewModel) {
         mailboxViewModel.effects.collect { effect ->
@@ -563,8 +588,27 @@ private fun MailApp(
                             scope.launch { snackbar.showSnackbar(notAvailable) }
                         }
                     }
+                    val notificationsEnabled = push?.enabled?.collectAsStateWithLifecycle()?.value
+                    var notificationsBlocked by remember { mutableStateOf(push?.blocked ?: false) }
+                    LifecycleResumeEffect(push) {
+                        notificationsBlocked = push?.blocked ?: false
+                        onPauseOrDispose {}
+                    }
                     SettingsScreen(
                         account = account,
+                        notifications = notificationsEnabled?.let { it && !notificationsBlocked },
+                        notificationsBlocked = notificationsBlocked,
+                        onNotificationsChange = { on ->
+                            push?.setEnabled(on)
+                            if (on && notificationsBlocked && !askNotificationPermission()) {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                } catch (_: ActivityNotFoundException) {
+                                    scope.launch { snackbar.showSnackbar(notAvailable) }
+                                }
+                            }
+                        },
                         signingOut = signingOut,
                         snackbar = snackbar,
                         appearance = appearance,

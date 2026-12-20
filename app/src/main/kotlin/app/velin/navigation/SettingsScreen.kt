@@ -78,6 +78,9 @@ internal fun SettingsScreen(
     onAccessibilitySettings: () -> Unit,
     onSignOut: () -> Unit,
     updates: UpdateStore? = null,
+    notifications: Boolean? = null,
+    notificationsBlocked: Boolean = false,
+    onNotificationsChange: (Boolean) -> Unit = {},
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -177,6 +180,19 @@ internal fun SettingsScreen(
                             title = stringResource(R.string.settings_remote_images),
                             summary = stringResource(R.string.settings_remote_images_summary),
                             icon = painterResource(VelinIcons.Image),
+                        )
+                    }
+                }
+                if (notifications != null) item {
+                    SettingsGroup(title = stringResource(R.string.settings_notifications)) {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_notifications_new_mail),
+                            summary = stringResource(
+                                if (notificationsBlocked) R.string.settings_notifications_blocked else R.string.settings_notifications_summary,
+                            ),
+                            icon = painterResource(VelinIcons.Notifications),
+                            checked = notifications,
+                            onCheckedChange = onNotificationsChange,
                         )
                     }
                 }

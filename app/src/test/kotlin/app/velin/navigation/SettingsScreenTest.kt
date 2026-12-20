@@ -106,6 +106,26 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun newMailNotificationsSwitchAndBlockedSummary() {
+        var enabled by mutableStateOf(true)
+        var blocked by mutableStateOf(false)
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
+                    notifications = enabled && !blocked, notificationsBlocked = blocked, onNotificationsChange = { enabled = it })
+            }
+        }
+        compose.onNodeWithText("Notify while Velin is in the background").assertIsDisplayed()
+        compose.onNodeWithText("New mail").performScrollTo().assertIsOn().performClick()
+        assertFalse(enabled)
+        compose.onNodeWithText("New mail").assertIsOff()
+        enabled = true
+        blocked = true
+        compose.onNodeWithText("Turned off in Android settings").assertIsDisplayed()
+        compose.onNodeWithText("New mail").assertIsOff()
+    }
+
+    @Test
     fun light() = capture(false)
 
     @Test
@@ -116,7 +136,7 @@ class SettingsScreenTest {
             KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 SettingsScreen(
                     account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
-                    UpdateStore(RuntimeEnvironment.getApplication()),
+                    UpdateStore(RuntimeEnvironment.getApplication()), notifications = true,
                 )
             }
         }
