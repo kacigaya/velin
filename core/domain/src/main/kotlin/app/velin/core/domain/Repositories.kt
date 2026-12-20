@@ -39,6 +39,8 @@ interface MailRepository {
     /** Builds an unsaved reply or forward of [previous]: recipients, subject, quoted text and, for a forward, its files. */
     suspend fun prepareResponse(account: AccountId, previous: MailId, kind: ResponseKind): Outcome<Draft> =
         Outcome.Failed(Failure.Unsupported)
+    /** The starting plain text of a new mail: the user's signature, as upstream appendEmailSignature places it. */
+    suspend fun newMailText(account: AccountId): String = ""
     suspend fun recipientFingerprint(account: AccountId, address: String): Outcome<String> = Outcome.Failed(Failure.Unsupported)
     suspend fun verifyRecipient(account: AccountId, address: String, fingerprint: String): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
