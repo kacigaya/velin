@@ -71,6 +71,7 @@ interface SdkMailReader {
     suspend fun contacts(): List<ReadContact> = throw SdkException(SdkFailure.Protocol)
     /** Finds or creates this device's SSE push identifier for the signed-in user. True when this call created it. */
     suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = throw SdkException(SdkFailure.Protocol)
+    val settings: SdkMailSettings get() = throw SdkException(SdkFailure.Protocol)
     suspend fun folders(): List<ReadFolder>
     suspend fun unread(folder: ReadFolder): Long
     suspend fun entries(list: String, cursor: String?): List<ReadEntry>
@@ -192,6 +193,7 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
     override suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = api {
         facade.velinRegisterPush(identifier, displayName, language)
     }
+    override val settings: SdkMailSettings = NativeMailSettings(facade)
     override suspend fun senders(): List<ReadAddress> = api {
         facade.velinSenders().map { ReadAddress(it.address, it.name) }
     }
