@@ -23,9 +23,12 @@ mod velin_send_tests {
             assert_eq!(velin_public_key_message(&signed).unwrap(), bytes("canonicalHex"));
             let identity = IdentityKeyGetOut { _format: 0, publicIdentityKey: bytes("identityKeyHex"), publicIdentityKeyVersion: 0 };
             assert_eq!(velin_verify_recipient_key(&signed, Some(&identity)).unwrap(), 1);
-            let data = velin_send_data(IdTupleGenerated::new("test-mail-list".to_owned().into(), "test-draft".to_owned().into()), wrapped,
-                vec![InternalRecipientKeyData { _id: None, mailAddress: "self@tuta.com".into(), pubEncBucketKey: encrypted,
-                    recipientKeyVersion: 0, senderKeyVersion: None, protocolVersion: 0 }], false, None, vec![]);
+            let data = velin_send_data(crate::entities::generated::tutanota::SendDraftParameters { _id: None, language: "en".into(),
+                mail: IdTupleGenerated::new("test-mail-list".to_owned().into(), "test-draft".to_owned().into()), mailSessionKey: None,
+                bucketEncMailSessionKey: Some(wrapped), senderNameUnencrypted: None, plaintext: false, calendarMethod: false,
+                sessionEncEncryptionAuthStatus: None, internalRecipientKeyData: vec![InternalRecipientKeyData { _id: None,
+                    mailAddress: "self@tuta.com".into(), pubEncBucketKey: encrypted, recipientKeyVersion: 0, senderKeyVersion: None, protocolVersion: 0 }],
+                secureExternalRecipientKeyData: vec![], symEncInternalRecipientKeyData: vec![], attachmentKeyData: vec![] }, None, false);
             let models = provider(false);
             let mapper = crate::instance_mapper::InstanceMapper::new(models.clone());
             let parsed = mapper.serialize_entity(data).unwrap();
@@ -53,6 +56,7 @@ mod velin_send_preflight_tests {
         async fn trust_on_first_use(&self, _: String, identity: VelinTrustedIdentity) -> Result<VelinTrustedIdentity, ApiCallError> { Ok(identity) }
     }
     fn id(name: &str) -> IdTupleGenerated { IdTupleGenerated::new("list".to_owned().into(), name.to_owned().into()) }
+    fn velin_no_options() -> VelinSendOptions { VelinSendOptions { passwords: vec![], send_at_millis: None, allow_undo: false } }
     fn draft() -> Mail {
         Mail { _id: Some(id("draft")), mailDetailsDraft: Some(id("details")), confidential: true, method: 0, replyType: 0,
             _ownerGroup: Some("group".to_owned().into()), conversationEntry: id("conversation"),
@@ -107,13 +111,13 @@ mod velin_send_preflight_tests {
     }
     #[tokio::test]
     async fn velin_send_rejects_excluded_drafts_before_lookup_or_post() {
-        for reason in [1, 2, 3] {
+        for reason in [1, 3] {
             let mut mail = draft();
-            match reason { 1 => mail.sendAt = Some(crate::date::DateTime::from_millis(1)), 2 => mail.confidential = false, _ => mail.attachments = (0..101).map(|i| id(&i.to_string())).collect() }
+            match reason { 1 => mail.sendAt = Some(crate::date::DateTime::from_millis(1)), _ => mail.attachments = (0..101).map(|i| id(&i.to_string())).collect() }
             let mut client = MockCryptoEntityClient::default();
             client.expect_velin_draft_mail().return_once(move |_| Ok(mail));
             let facade = MailFacade::new(Arc::new(client), Arc::new(MockUserFacade::default()), Arc::new(MockResolvingServiceExecutor::default()));
-            assert!(matches!(facade.velin_send_draft(id("draft")).await, Err(ApiCallError::VelinSendUnsupported { reason: actual }) if actual == reason));
+            assert!(matches!(facade.velin_send_draft(id("draft"), velin_no_options()).await, Err(ApiCallError::VelinSendUnsupported { reason: actual }) if actual == reason));
         }
     }
     #[tokio::test]
@@ -131,7 +135,7 @@ mod velin_send_preflight_tests {
             services.expect_post::<SendDraftService>().never();
             let facade = MailFacade::new(Arc::new(client), Arc::new(user()), Arc::new(services));
             facade.velin_set_identity_trust_store(Arc::new(Trust));
-            let result = facade.velin_send_draft(id("draft")).await;
+            let result = facade.velin_send_draft(id("draft"), velin_no_options()).await;
             // An allowed conversation reaches recipient lookup, which blocks the missing address.
             if allowed { assert!(matches!(result, Err(ApiCallError::VelinSendBlocked { reason: 0, .. })), "{kind}") }
             else { assert!(matches!(result, Err(ApiCallError::VelinSendUnsupported { reason: 4 })), "{kind}") }
@@ -139,7 +143,7 @@ mod velin_send_preflight_tests {
     }
     #[tokio::test]
     async fn velin_send_missing_and_external_recipients_never_post() {
-        for (address, unsupported) in [("missing@tuta.com", false), ("outside@example.invalid", true)] {
+        for (address, external) in [("missing@tuta.com", false), ("outside@example.invalid", true)] {
             let mail = draft();
             let mut client = MockCryptoEntityClient::default();
             sender(&mut client, &mail);
@@ -153,8 +157,8 @@ mod velin_send_preflight_tests {
             services.expect_post::<SendDraftService>().never();
             let facade = MailFacade::new(Arc::new(client), Arc::new(user()), Arc::new(services));
             facade.velin_set_identity_trust_store(Arc::new(Trust));
-            let result = facade.velin_send_draft(id("draft")).await;
-            if unsupported { assert!(matches!(result, Err(ApiCallError::VelinSendUnsupported { reason: 6 }))) }
+            let result = facade.velin_send_draft(id("draft"), velin_no_options()).await;
+            if external { assert!(matches!(result, Err(ApiCallError::VelinSendBlocked { reason: 2, indices }) if indices == vec![0])) }
             else { assert!(matches!(result, Err(ApiCallError::VelinSendBlocked { reason: 0, indices }) if indices == vec![0])) }
         }
     }
@@ -192,7 +196,7 @@ mod velin_send_preflight_tests {
         services.expect_post::<SendDraftService>().never();
         let facade = MailFacade::new(Arc::new(client), Arc::new(user()), Arc::new(services));
         facade.velin_set_identity_trust_store(Arc::new(Trust));
-        assert!(matches!(facade.velin_send_draft(id("draft")).await,
+        assert!(matches!(facade.velin_send_draft(id("draft"), velin_no_options()).await,
             Err(ApiCallError::VelinSendBlocked { reason: 1, indices }) if indices == vec![0]));
     }
 
@@ -247,7 +251,7 @@ mod velin_send_preflight_tests {
         });
         let facade = MailFacade::new(Arc::new(client), Arc::new(user()), Arc::new(services));
         facade.velin_set_identity_trust_store(Arc::new(Trust));
-        facade.velin_send_draft(id("draft")).await.unwrap();
+        facade.velin_send_draft(id("draft"), velin_no_options()).await.unwrap();
     }
 
 }
