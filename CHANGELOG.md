@@ -24,6 +24,7 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 - Choose the theme and turn wallpaper colors on or off in the app.
 - Rows that open Android settings say so. About Velin shows the version, the licenses, and the source code.
+- About Velin opens the release notes of the installed version, the issue tracker, and the privacy policy.
 
 ### Look
 

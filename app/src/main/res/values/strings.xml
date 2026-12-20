@@ -41,6 +41,12 @@
         <item quantity="one">%1$d component · %2$s</item>
         <item quantity="other">%1$d components · %2$s</item>
     </plurals>
+    <string name="about_whats_new">What’s new</string>
+    <string name="about_help">Help</string>
+    <string name="about_issues">Report a problem</string>
+    <string name="about_issues_link" translatable="false">github.com/kacigaya/velin/issues</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy_summary">What Velin sends, and to whom</string>
     <string name="licenses_title">Licenses</string>
     <plurals name="licenses_subtitle">
         <item quantity="one">%1$d open-source component</item>

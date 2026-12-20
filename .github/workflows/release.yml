@@ -24,14 +24,14 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      # A tag must match the app version: v0.1.0 or a pre-release such as v0.1.0-alpha.
+      # The tag must equal v<versionName>: v0.1.0, or a pre-release such as v0.1.0-alpha.1.
       - name: Check tag against versionName and CHANGELOG
         env:
           TAG: ${{ github.ref_name }}
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
           case "$TAG" in
-            "v$version"|"v$version"-*) echo "Releasing $TAG (versionName $version)" ;;
+            "v$version") echo "Releasing $TAG (versionName $version)" ;;
             *) echo "Tag $TAG does not match versionName $version" >&2; exit 1 ;;
           esac
           awk -v v="## ${TAG#v}" '$0 == v {f = 1; next} /^## / {if (f) exit} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"

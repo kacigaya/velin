@@ -103,7 +103,7 @@ The Android 15 redroid test device is at `127.0.0.1:5555`. Set `QEMU_LD_PREFIX=~
 
 Follow [Releasing Velin](docs/releasing.md). Wait for CI on `main` to pass before pushing the version tag.
 
-- The tag must be `v<versionName>` or `v<versionName>-<suffix>`. `CHANGELOG.md` must have a `## <tag without v>` section.
+- The tag must be `v<versionName>`, for example `v0.9.0-alpha.3`. The About "What's new" link opens the release of that tag. `CHANGELOG.md` must have a `## <tag without v>` section.
 - `CERT_SHA256` in `release.yml` pins the signer certificate. The release fails if the APK has another signer.
 - The Release workflow publishes the signed APK and `SHA256SUMS` to GitHub Releases. GitHub Pages rebuilds from that release.
 

@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 14
-        versionName = "0.9.0"
+        versionName = "0.9.0-alpha.3"
         // The Tuta SDK is built for these ABIs only. JNA ships more; without this filter
         // 32-bit devices could install the app and then fail to load the SDK.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

@@ -4,8 +4,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
+import app.velin.BuildConfig
 import app.velin.core.designsystem.theme.VelinBrand
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -48,11 +50,21 @@ class AboutScreenTest {
         compose.setContent {
             KitTheme(VelinBrand, dynamicColor = false) { AboutScreen({}, { links += it }, { appLicense++ }, { licenses++ }) }
         }
+        compose.onNodeWithText("What’s new").performClick()
         compose.onNodeWithText("Gaya KACI").performClick()
-        compose.onNodeWithText("Source code").performClick()
-        compose.onNodeWithText("Velin license").performClick()
-        compose.onNodeWithText("Open-source licenses").performClick()
-        assertEquals(listOf("https://github.com/kacigaya", "https://github.com/kacigaya/velin"), links)
+        compose.onNodeWithText("Report a problem").performClick()
+        compose.onNodeWithText("Privacy policy").performClick()
+        compose.onNodeWithText("Source code").performScrollTo().performClick()
+        compose.onNodeWithText("Velin license").performScrollTo().performClick()
+        compose.onNodeWithText("Open-source licenses").performScrollTo().performClick()
+        val repo = "https://github.com/kacigaya/velin"
+        assertEquals(
+            listOf(
+                "$repo/releases/tag/v${BuildConfig.VERSION_NAME}", "https://github.com/kacigaya",
+                "$repo/issues", "$repo/blob/main/PRIVACY.md", repo,
+            ),
+            links,
+        )
         assertEquals(1, appLicense)
         assertEquals(1, licenses)
     }

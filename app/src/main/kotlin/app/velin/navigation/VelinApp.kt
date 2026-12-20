@@ -58,9 +58,9 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import app.kit.ui.openLink
 import app.velin.R
 import app.velin.settings.Appearance
-import androidx.core.net.toUri
 import app.velin.core.designsystem.component.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
@@ -528,7 +528,7 @@ private fun MailApp(
                 entry<AboutRoute> {
                     AboutScreen(
                         onBack = { backStack.removeLastOrNull() },
-                        onOpenLink = { openLink(context, it.toUri()) },
+                        onOpenLink = { openLink(context, it) },
                         onAppLicense = { if (backStack.lastOrNull() == AboutRoute) backStack.add(AppLicenseRoute) },
                         onLicenses = { if (backStack.lastOrNull() == AboutRoute) backStack.add(LicensesRoute) },
                     )
