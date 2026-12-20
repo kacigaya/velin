@@ -1,8 +1,6 @@
 package app.velin
 
-import android.app.UiModeManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -16,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
+import app.kit.theme.setAppNightMode
 import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.navigation.VelinApp
 
@@ -34,17 +33,7 @@ class MainActivity : ComponentActivity() {
             }
             // On Android 12+ the system applies the choice to the activity theme too, so the window background and
             // the WebView's dark mode for mail bodies match it.
-            LaunchedEffect(appearance.theme) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(
-                        when (appearance.theme) {
-                            ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO
-                            ThemeMode.Light -> UiModeManager.MODE_NIGHT_NO
-                            ThemeMode.Dark -> UiModeManager.MODE_NIGHT_YES
-                        },
-                    )
-                }
-            }
+            LaunchedEffect(appearance.theme) { setAppNightMode(this@MainActivity, appearance.theme) }
             // The system bar icons follow the app theme, which can differ from the system theme.
             DisposableEffect(dark) {
                 enableEdgeToEdge(

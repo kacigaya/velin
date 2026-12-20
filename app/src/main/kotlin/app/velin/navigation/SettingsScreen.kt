@@ -49,19 +49,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import app.kit.ui.DynamicColorRow
+import app.kit.ui.ThemePicker
+import app.kit.ui.dynamicColorAvailable
 import app.velin.R
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
 import app.velin.settings.Appearance
 import app.kit.theme.ThemeMode
-import android.os.Build
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 
@@ -130,22 +126,25 @@ internal fun SettingsScreen(
                     }
                 }
                 item {
-                    // Wallpaper colors exist from Android 12.
-                    val wallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    val count = if (wallpaper) 4 else 3
+                    val count = if (dynamicColorAvailable) 4 else 3
                     SettingsGroup(stringResource(R.string.settings_appearance)) {
-                        ThemeChooser(appearance.theme, ListItemDefaults.segmentedShapes(0, count).shape) {
-                            onAppearanceChange(appearance.copy(theme = it))
-                        }
-                        if (wallpaper) {
-                            SettingsRow(
-                                VelinIcons.Contrast, stringResource(R.string.settings_wallpaper_colors),
-                                stringResource(R.string.settings_wallpaper_colors_summary), colors.primaryContainer, colors.onPrimaryContainer,
-                                ListItemDefaults.segmentedShapes(1, count),
-                                trailing = { Switch(checked = appearance.wallpaperColors, onCheckedChange = null) },
-                                toggle = appearance.wallpaperColors to { onAppearanceChange(appearance.copy(wallpaperColors = it)) },
-                            )
-                        }
+                        ThemePicker(
+                            themeMode = appearance.theme,
+                            onThemeModeChange = { onAppearanceChange(appearance.copy(theme = it)) },
+                            title = stringResource(R.string.settings_theme),
+                            label = { stringResource(ThemeLabels.getValue(it)) },
+                            index = 0,
+                            count = count,
+                        )
+                        DynamicColorRow(
+                            checked = appearance.wallpaperColors,
+                            onCheckedChange = { onAppearanceChange(appearance.copy(wallpaperColors = it)) },
+                            title = stringResource(R.string.settings_wallpaper_colors),
+                            summary = stringResource(R.string.settings_wallpaper_colors_summary),
+                            icon = painterResource(VelinIcons.Contrast),
+                            index = 1,
+                            count = count,
+                        )
                         SettingsRow(
                             VelinIcons.Visibility, stringResource(R.string.settings_display),
                             stringResource(R.string.settings_in_android), colors.secondaryContainer, colors.onSecondaryContainer,
@@ -198,40 +197,11 @@ internal fun SettingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ThemeChooser(theme: ThemeMode, shape: Shape, onChange: (ThemeMode) -> Unit) {
-    val labels = mapOf(
-        ThemeMode.System to stringResource(R.string.settings_theme_system),
-        ThemeMode.Light to stringResource(R.string.settings_theme_light),
-        ThemeMode.Dark to stringResource(R.string.settings_theme_dark),
-    )
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
-            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
-            Row(
-                Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            ) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    ToggleButton(
-                        checked = theme == mode,
-                        onCheckedChange = { onChange(mode) },
-                        colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            ThemeMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    ) {
-                        Text(labels.getValue(mode), maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
+private val ThemeLabels = mapOf(
+    ThemeMode.System to R.string.settings_theme_system,
+    ThemeMode.Light to R.string.settings_theme_light,
+    ThemeMode.Dark to R.string.settings_theme_dark,
+)
 
 @Composable
 private fun ExternalIcon() = Icon(painterResource(VelinIcons.OpenInNew), contentDescription = null, Modifier.size(20.dp))

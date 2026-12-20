@@ -1,5 +1,6 @@
 package app.velin.settings
 
+import android.content.Context
 import app.kit.theme.ThemeMode
 import org.robolectric.RuntimeEnvironment
 import org.junit.Assert.assertEquals
@@ -16,5 +17,13 @@ class AppearanceStoreTest {
         val chosen = Appearance(ThemeMode.Dark, wallpaperColors = false)
         AppearanceStore(context).update(chosen)
         assertEquals(chosen, AppearanceStore(context).appearance.value)
+    }
+
+    @Test
+    fun choiceSavedByEarlierVersionsIsKept() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit()
+            .putString("theme", "Light").putBoolean("wallpaper_colors", false).commit()
+        assertEquals(Appearance(ThemeMode.Light, wallpaperColors = false), AppearanceStore(context).appearance.value)
     }
 }
