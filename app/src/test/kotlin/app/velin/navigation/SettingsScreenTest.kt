@@ -15,7 +15,9 @@ import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
 import app.velin.core.domain.ElementId
+import app.velin.BuildConfig
 import app.velin.settings.Appearance
+import app.velin.settings.UpdateStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,10 +26,12 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -83,6 +87,22 @@ class SettingsScreenTest {
         compose.onNodeWithText("System").assertIsOff()
         compose.onNodeWithText("Wallpaper colors").performClick()
         assertEquals(Appearance(ThemeMode.Dark, wallpaperColors = false), appearance)
+    }
+
+    @Test
+    fun automaticUpdateCheckCanBeTurnedOff() {
+        val context = RuntimeEnvironment.getApplication()
+        val updates = UpdateStore(context)
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {}, updates)
+            }
+        }
+        compose.onNodeWithText("Velin ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not checked yet").assertIsDisplayed()
+        compose.onNodeWithText("Check automatically").performScrollTo().assertIsOn().performClick()
+        assertFalse(updates.autoCheck.value)
+        assertFalse(UpdateStore(context).autoCheck.value)
     }
 
     @Test

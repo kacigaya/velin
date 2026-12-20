@@ -111,7 +111,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you cloned w
 
 <h2 id="privacy"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-privacy.svg"><img src="assets/readme/light/h-privacy.svg" alt="Privacy"></picture></h2>
 
-Velin sends requests to one service only: your Tuta account server. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
+Velin sends requests to your Tuta account server, and to GitHub for the update check, which you can turn off. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
 
 - Your mail, folders, labels, drafts, and settings stay on your device and on your Tuta account server. Nothing goes anywhere else.
 - Saved mail sits in an encrypted store. The key is in the Android Keystore and does not leave the device.
@@ -122,6 +122,7 @@ Velin sends requests to one service only: your Tuta account server. It has no an
 | Service | Use | Data sent |
 |---|---|---|
 | [Tuta](https://app.tuta.com) (`app.tuta.com`) | Sign-in, mail, attachments, and live updates | Your address, the encrypted session and mail requests, and the IDs of the mail you open. Mail bodies and attachments travel encrypted as Tuta defines. |
+| [GitHub](https://github.com/kacigaya/velin/releases) (`api.github.com`) | Update check, at most once a day, and update downloads | The user agent `Velin/<version>`. No account data. |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 

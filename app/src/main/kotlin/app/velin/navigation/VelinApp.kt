@@ -63,6 +63,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import app.kit.ui.openLink
 import app.velin.R
 import app.velin.settings.Appearance
+import app.velin.settings.UpdateStore
 import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
@@ -115,14 +116,19 @@ interface AppGraph {
 }
 
 @Composable
-fun VelinApp(graph: AppGraph, appearance: Appearance = Appearance(), onAppearanceChange: (Appearance) -> Unit = {}) {
+fun VelinApp(
+    graph: AppGraph,
+    appearance: Appearance = Appearance(),
+    onAppearanceChange: (Appearance) -> Unit = {},
+    updates: UpdateStore? = null,
+) {
     val authState by graph.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val mailbox = graph.mailbox
     val mail = graph.mail
     when (val state = authState) {
         null -> Unit // First emission is immediate; nothing to draw before it.
         is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange)
+            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates)
         } else {
             SignedInWithoutMail(state.account, graph.auth)
         }
@@ -143,6 +149,7 @@ private fun MailApp(
     mail: MailRepository,
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
+    updates: UpdateStore?,
 ) {
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
         MailboxViewModel(account, mailbox, mail)
@@ -512,6 +519,7 @@ private fun MailApp(
                         snackbar = snackbar,
                         appearance = appearance,
                         onAppearanceChange = onAppearanceChange,
+                        updates = updates,
                         onBack = { backStack.removeLastOrNull() },
                         onAbout = { if (backStack.lastOrNull() == SettingsRoute) backStack.add(AboutRoute) },
                         onDisplaySettings = { openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS) },

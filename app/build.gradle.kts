@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":feature:auth"))
     implementation(project(":feature:mail"))
     implementation(libs.kit.ui)
+    implementation(libs.kit.update)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.serialization.core)

@@ -106,6 +106,7 @@ Follow [Releasing Velin](docs/releasing.md). Wait for CI on `main` to pass befor
 - The tag must be `v<versionName>`, for example `v0.9.0-alpha.3`. The About "What's new" link opens the release of that tag. `CHANGELOG.md` must have a `## <tag without v>` section.
 - `CERT_SHA256` in `release.yml` pins the signer certificate. The release fails if the APK has another signer.
 - The Release workflow publishes the signed APK and `SHA256SUMS` to GitHub Releases. GitHub Pages rebuilds from that release.
+- The in-app update check (kit `:update`, wired in `app/src/main/kotlin/app/velin/settings/UpdateStore.kt`) reads those releases. It expects the assets `velin-v<versionName>.apk` and `SHA256SUMS`. If `release.yml` renames them, change `UpdateSource` too.
 
 ## Website
 

@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,16 +45,23 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import java.time.Instant
 import app.kit.ui.DynamicColorRow
 import app.kit.ui.SettingsGroup
 import app.kit.ui.SettingsRow
 import app.kit.ui.ThemePicker
 import app.kit.ui.dynamicColorAvailable
+import app.kit.ui.formatListDate
+import app.kit.ui.rememberTimeFormatter
+import app.kit.update.LastCheck
+import app.kit.update.UpdateCheckRow
+import app.velin.BuildConfig
 import app.velin.R
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
 import app.velin.settings.Appearance
+import app.velin.settings.UpdateStore
 import app.kit.theme.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -69,6 +77,7 @@ internal fun SettingsScreen(
     onDisplaySettings: () -> Unit,
     onAccessibilitySettings: () -> Unit,
     onSignOut: () -> Unit,
+    updates: UpdateStore? = null,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -171,6 +180,7 @@ internal fun SettingsScreen(
                         )
                     }
                 }
+                if (updates != null) item { UpdatesGroup(updates) }
                 item {
                     SettingsGroup {
                         SettingsRow(
@@ -211,6 +221,42 @@ internal fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.settings_cancel)) }
             },
+        )
+    }
+}
+
+@Composable
+private fun UpdatesGroup(updates: UpdateStore) {
+    val lastCheck by updates.controller.lastCheck.collectAsStateWithLifecycle()
+    val autoCheck by updates.autoCheck.collectAsStateWithLifecycle()
+    val timeFormatter = rememberTimeFormatter()
+    val status = when (val check = lastCheck) {
+        LastCheck.Never -> stringResource(R.string.settings_update_never)
+        LastCheck.Checking -> stringResource(R.string.settings_update_checking)
+        is LastCheck.Done -> stringResource(R.string.settings_update_checked, formatListDate(Instant.ofEpochMilli(check.time), timeFormatter))
+        LastCheck.Failed -> stringResource(R.string.settings_update_failed)
+    }
+    SettingsGroup(title = stringResource(R.string.settings_updates)) {
+        UpdateCheckRow(
+            title = stringResource(R.string.settings_update_title, BuildConfig.VERSION_NAME),
+            status = status,
+            checking = lastCheck == LastCheck.Checking,
+            checkLabel = stringResource(R.string.settings_update_check),
+            checkDescription = stringResource(R.string.settings_update_check_description),
+            checkIcon = painterResource(VelinIcons.Sync),
+            onCheck = { updates.controller.check(force = true) },
+            icon = painterResource(VelinIcons.Download),
+            index = 0,
+            count = 2,
+        )
+        SettingsRow(
+            title = stringResource(R.string.settings_update_auto),
+            summary = stringResource(R.string.settings_update_auto_summary),
+            icon = painterResource(VelinIcons.Notifications),
+            index = 1,
+            count = 2,
+            checked = autoCheck,
+            onCheckedChange = updates::setAutoCheck,
         )
     }
 }
