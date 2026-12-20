@@ -7,7 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
@@ -27,7 +29,7 @@ class SignInScreenshotTest {
     private fun capture(name: String, content: @Composable () -> Unit) {
         var dark by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(darkTheme = dark, dynamicColor = false, content = content) }
+        compose.setContent { KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false, content = content) }
         for (theme in listOf("light", "dark")) {
             dark = theme == "dark"
             Snapshot.sendApplyNotifications()

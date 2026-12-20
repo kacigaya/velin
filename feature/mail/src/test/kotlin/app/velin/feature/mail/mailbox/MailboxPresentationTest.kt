@@ -5,7 +5,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.feature.mail.screenshot.SampleMail
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,7 +24,7 @@ class MailboxPresentationTest {
     fun accountStaysOutOfSearchAndFolderActionWorks() {
         val events = mutableListOf<MailboxEvent>()
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 MailboxScreen(
                     state = MailboxUiState(account = SampleMail.account, folder = SampleMail.inbox, mails = SampleMail.mails, loading = false),
                     onEvent = events::add,

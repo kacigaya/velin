@@ -8,13 +8,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
 import app.velin.core.domain.ElementId
 import app.velin.settings.Appearance
-import app.velin.settings.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,7 +43,7 @@ class SettingsScreenTest {
         var about = 0
         var signOut = 0
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 SettingsScreen(
                     account, false, SnackbarHostState(), Appearance(), {}, {}, { about++ },
                     { display++ }, { accessibility++ }, { signOut++ },
@@ -71,7 +72,7 @@ class SettingsScreenTest {
     fun themeAndWallpaperColorsChangeTheAppearance() {
         var appearance by mutableStateOf(Appearance())
         compose.setContent {
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 SettingsScreen(account, false, SnackbarHostState(), appearance, { appearance = it }, {}, {}, {}, {}, {})
             }
         }
@@ -92,7 +93,7 @@ class SettingsScreenTest {
 
     private fun capture(dark: Boolean) {
         compose.setContent {
-            VelinTheme(darkTheme = dark, dynamicColor = false) {
+            KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {})
             }
         }

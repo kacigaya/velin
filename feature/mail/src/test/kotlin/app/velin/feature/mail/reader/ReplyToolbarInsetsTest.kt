@@ -19,7 +19,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.feature.mail.model.BodyUi
 import app.velin.feature.mail.screenshot.SampleMail
 import kotlinx.collections.immutable.persistentListOf
@@ -63,7 +64,7 @@ class ReplyToolbarInsetsTest {
             val density = LocalDensity.current
             val inset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
             SideEffect { composeView = view; appliedInset = inset }
-            VelinTheme(dynamicColor = false) {
+            KitTheme(VelinBrand, dynamicColor = false) {
                 ConversationScreen(
                     state = ConversationUiState.Loaded(SampleMail.conversation.copy(messages = messages)),
                     onEvent = { event = it },

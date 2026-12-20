@@ -13,7 +13,9 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -40,7 +42,7 @@ class PredictiveBackTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-            VelinTheme(darkTheme = false, dynamicColor = false) { VelinApp(FakeGraph) }
+            KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) { VelinApp(FakeGraph) }
         }
         settle()
         input = DirectNavigationEventInput().also { dispatcher.addInput(it) }

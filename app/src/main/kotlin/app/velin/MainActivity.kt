@@ -14,9 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.navigation.VelinApp
-import app.velin.settings.ThemeMode
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            VelinTheme(darkTheme = dark, dynamicColor = appearance.wallpaperColors) {
+            KitTheme(VelinBrand, appearance.theme, dynamicColor = appearance.wallpaperColors) {
                 VelinApp(graph, appearance, graph.appearance::update)
             }
         }

@@ -8,7 +8,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +28,7 @@ class ThemeContrastTest {
         lateinit var manager: UiModeManager
         compose.setContent {
             manager = LocalContext.current.getSystemService(UiModeManager::class.java)
-            VelinTheme(darkTheme = false, dynamicColor = false) {
+            KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) {
                 Text(MaterialTheme.colorScheme.onSurface.toArgb().toUInt().toString(16))
             }
         }

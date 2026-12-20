@@ -5,7 +5,9 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import app.velin.feature.mail.composer.ComposerRecipientUi
 import app.velin.feature.mail.composer.ComposerScreen
@@ -50,7 +52,7 @@ class MailScreenshotTest {
     private fun capture(name: String, content: @Composable () -> Unit) {
         var dark by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(darkTheme = dark, dynamicColor = false, content = content) }
+        compose.setContent { KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false, content = content) }
         for (theme in listOf("light", "dark")) {
             dark = theme == "dark"
             Snapshot.sendApplyNotifications()
@@ -164,7 +166,7 @@ class MailScreenshotTest {
     private fun captureScreen(name: String, content: @Composable () -> Unit) {
         var dark by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(darkTheme = dark, dynamicColor = false, content = content) }
+        compose.setContent { KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false, content = content) }
         for (theme in listOf("light", "dark")) {
             dark = theme == "dark"
             Snapshot.sendApplyNotifications()

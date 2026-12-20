@@ -1,5 +1,6 @@
 package app.velin.settings
 
+import app.kit.theme.ThemeMode
 import org.robolectric.RuntimeEnvironment
 import org.junit.Assert.assertEquals
 import org.junit.Test

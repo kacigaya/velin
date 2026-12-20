@@ -97,7 +97,6 @@ internal val Components = listOf(
     Component("minicbor", "0.25.1", License.BlueOak),
     Component("unicode-ident", "1.0.18", License.Unicode3),
     Component("CLDR Windows time zones", "2021a", License.Unicode3),
-    Component("Google Sans Flex", "5.0", License.Ofl),
     Component("Allo", "1.204", License.Ofl),
     Component("IANA Time Zone Database", "2022a", License.PublicDomain),
 )

@@ -9,7 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.velin.core.designsystem.theme.VelinBrand
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,7 +29,7 @@ class SignInFlowTest {
     fun confirmsEmailBeforeSignInAndDropsPasswordWhenEditingAddress() {
         val attempts = mutableListOf<Pair<String, String>>()
         compose.setContent {
-            VelinTheme {
+            KitTheme(VelinBrand) {
                 SignInScreen(SignInUiState.Credentials(), onEvent = {
                     if (it is SignInEvent.SignIn) attempts += it.address to String(it.password)
                 })
@@ -62,7 +63,7 @@ class SignInFlowTest {
         val credentials = SignInUiState.Credentials()
         val state = mutableStateOf<SignInUiState>(credentials)
         compose.setContent {
-            VelinTheme {
+            KitTheme(VelinBrand) {
                 SignInScreen(state.value, onEvent = { event ->
                     state.value = when (event) {
                         is SignInEvent.SignIn -> SignInUiState.SecondFactor(
@@ -98,7 +99,7 @@ class SignInFlowTest {
         val accounts = persistentListOf(SavedAccountUi("1", "first@example.com"), SavedAccountUi("2", "second@example.com"))
         val events = mutableListOf<SignInEvent>()
         compose.setContent {
-            VelinTheme { SignInScreen(SignInUiState.Credentials(savedAccounts = accounts), onEvent = { events += it }) }
+            KitTheme(VelinBrand) { SignInScreen(SignInUiState.Credentials(savedAccounts = accounts), onEvent = { events += it }) }
         }
 
         compose.onNodeWithText("Use another account").performClick()

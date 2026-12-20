@@ -4,7 +4,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,7 +46,7 @@ class AboutScreenTest {
         var appLicense = 0
         var licenses = 0
         compose.setContent {
-            VelinTheme(dynamicColor = false) { AboutScreen({}, { links += it }, { appLicense++ }, { licenses++ }) }
+            KitTheme(VelinBrand, dynamicColor = false) { AboutScreen({}, { links += it }, { appLicense++ }, { licenses++ }) }
         }
         compose.onNodeWithText("Gaya KACI").performClick()
         compose.onNodeWithText("Source code").performClick()
@@ -69,14 +71,14 @@ class AboutScreenTest {
 
     private fun captureAbout(dark: Boolean) {
         compose.setContent {
-            VelinTheme(darkTheme = dark, dynamicColor = false) { AboutScreen({}, {}, {}, {}) }
+            KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) { AboutScreen({}, {}, {}, {}) }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/about_${if (dark) "dark" else "light"}.png")
     }
 
     private fun captureLicenses(dark: Boolean) {
         compose.setContent {
-            VelinTheme(darkTheme = dark, dynamicColor = false) { OpenSourceLicensesScreen({}, {}) }
+            KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) { OpenSourceLicensesScreen({}, {}) }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/licenses_${if (dark) "dark" else "light"}.png")
     }

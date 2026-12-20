@@ -25,6 +25,10 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 - Choose the theme and turn wallpaper colors on or off in the app.
 - Rows that open Android settings say so. About Velin shows the version, the licenses, and the source code.
 
+### Look
+
+- Text uses the Allo typeface. Velin shares its theme with the other kit apps.
+
 ## 0.9.0-alpha.2
 
 ### Predictive back

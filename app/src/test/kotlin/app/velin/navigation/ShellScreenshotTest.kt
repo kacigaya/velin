@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
@@ -74,7 +76,7 @@ class ShellScreenshotTest {
 
     private fun capture(name: String, graph: AppGraph = FakeGraph) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(darkTheme = false, dynamicColor = false) { VelinApp(graph) } }
+        compose.setContent { KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) { VelinApp(graph) } }
         settle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
@@ -99,7 +101,7 @@ class ShellScreenshotTest {
     @Config(sdk = [35], qualifiers = "w673dp-h841dp-mdpi")
     fun foldableOpensAllFoldersFromTheRail() {
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(dynamicColor = true) { VelinApp(FakeGraph) } }
+        compose.setContent { KitTheme(VelinBrand, dynamicColor = true) { VelinApp(FakeGraph) } }
         settle()
         compose.onNode(hasText("Inbox") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Projects").assertIsNotDisplayed()
@@ -119,7 +121,7 @@ class ShellScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-            VelinTheme(dynamicColor = false) { VelinApp(FakeGraph) }
+            KitTheme(VelinBrand, dynamicColor = false) { VelinApp(FakeGraph) }
         }
         settle()
         compose.onNodeWithText("Design review moved to Thursday").performClick()

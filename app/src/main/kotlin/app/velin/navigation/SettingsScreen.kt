@@ -54,7 +54,7 @@ import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
 import app.velin.settings.Appearance
-import app.velin.settings.ThemeMode
+import app.kit.theme.ThemeMode
 import android.os.Build
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonGroupDefaults

@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,7 +37,7 @@ class FolderDrawerTest {
     @Test
     fun menuOpensAgainAfterFolderPickedWhileDrawerOpens() {
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelinTheme(darkTheme = false, dynamicColor = false) { VelinApp(FakeGraph) } }
+        compose.setContent { KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) { VelinApp(FakeGraph) } }
         advance(500)
 
         compose.onNodeWithContentDescription("Open folders").performClick()

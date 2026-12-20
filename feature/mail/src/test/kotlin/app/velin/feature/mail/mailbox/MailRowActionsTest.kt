@@ -12,7 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
-import app.velin.core.designsystem.theme.VelinTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.velin.core.designsystem.theme.VelinBrand
 import app.velin.feature.mail.screenshot.SampleMail
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,7 +31,7 @@ class MailRowActionsTest {
 
     private fun labels(trashDeletes: Boolean): List<String> {
         compose.setContent {
-            VelinTheme(darkTheme = false, dynamicColor = false) {
+            KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) {
                 MailRow(SampleMail.mails.first(), selected = false, selectionMode = false, onClick = {}, onLongClick = {},
                     actions = MailRowActions({}, {}, {}, trashDeletes = trashDeletes))
             }
@@ -55,7 +57,7 @@ class MailRowActionsTest {
         var state by mutableStateOf(MailboxUiState(mails = persistentListOf(mail), loading = false))
         var label: MailboxEvent.Label? = null
         compose.setContent {
-            VelinTheme(darkTheme = false, dynamicColor = false) {
+            KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) {
                 MailboxScreen(state, onEvent = { event ->
                     when (event) {
                         is MailboxEvent.ToggleSelection -> state = state.copy(selectedIds = persistentSetOf(event.mailId))

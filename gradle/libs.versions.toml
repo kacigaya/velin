@@ -20,6 +20,7 @@ robolectric = "4.19-beta-1"
 roborazzi = "1.82.0"
 
 [libraries]
+kit-theme = { module = "app.kit:theme" }
 kit-ui = { module = "app.kit:ui" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
