@@ -69,6 +69,8 @@ interface SdkMailReader {
     suspend fun markPhishing(id: ReadId): Boolean = throw SdkException(SdkFailure.Protocol)
     suspend fun senders(): List<ReadAddress> = throw SdkException(SdkFailure.Protocol)
     suspend fun contacts(): List<ReadContact> = throw SdkException(SdkFailure.Protocol)
+    /** Finds or creates this device's SSE push identifier for the signed-in user. True when this call created it. */
+    suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = throw SdkException(SdkFailure.Protocol)
     suspend fun folders(): List<ReadFolder>
     suspend fun unread(folder: ReadFolder): Long
     suspend fun entries(list: String, cursor: String?): List<ReadEntry>
@@ -186,6 +188,9 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
         // metadata.size can be the encrypted size, so it only bounds the plaintext.
         require(bytes.size.toLong() <= metadata.size)
         ReadAttachmentContent(metadata, bytes)
+    }
+    override suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = api {
+        facade.velinRegisterPush(identifier, displayName, language)
     }
     override suspend fun senders(): List<ReadAddress> = api {
         facade.velinSenders().map { ReadAddress(it.address, it.name) }
