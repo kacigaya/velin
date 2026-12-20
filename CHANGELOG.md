@@ -26,7 +26,7 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 - Choose the theme and turn wallpaper colors on or off in the app.
 - Rows that open Android settings say so. About Velin shows the version, the licenses, and the source code.
 - About Velin opens the release notes of the installed version, the issue tracker, and the privacy policy.
-- Velin checks GitHub for a new release once a day, verifies the APK, and opens the Android installer. Check by hand or turn the daily check off in Settings.
+- After you sign in, Velin checks GitHub for a new release once per start, and at most once a day after a successful check. It verifies the APK and opens the Android installer. Check by hand or turn the automatic check off in Settings.
 
 ### Look
 

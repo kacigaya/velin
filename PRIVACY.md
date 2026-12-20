@@ -8,7 +8,10 @@ Velin talks to your Tuta account server, `https://app.tuta.com`. It sends no req
 
 - Attachments load from the file servers that the Tuta server names. Velin uses only HTTPS file servers.
 - If you allow remote images for a mail, the servers that host those images receive requests from your device.
-- The update check asks the GitHub API (`api.github.com`) for the releases of Velin, at most once a day. The request carries the user agent `Velin/<version>` and no account data. If you update, Velin downloads the APK and its checksum file from GitHub. Turn off "Check automatically" in Settings to stop the daily check.
+- The update check asks the GitHub API (`api.github.com`) for the releases of Velin. The request carries the user agent `Velin/<version>` and no account data. If you update, Velin downloads the APK and its checksum file from GitHub.
+  - The automatic check runs once each time Velin starts, and only after you sign in. After a successful check, the next one waits 24 hours. After a failed check, Velin tries again at the next start.
+  - The Check button in Settings asks GitHub at once.
+  - Turn off "Check automatically" in Settings to stop the automatic check.
 
 All requests use HTTPS. Cleartext traffic is off, and Velin trusts only the system certificate authorities.
 

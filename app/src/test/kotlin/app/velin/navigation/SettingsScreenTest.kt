@@ -114,7 +114,10 @@ class SettingsScreenTest {
     private fun capture(dark: Boolean) {
         compose.setContent {
             KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
-                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {})
+                SettingsScreen(
+                    account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
+                    UpdateStore(RuntimeEnvironment.getApplication()),
+                )
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_${if (dark) "dark" else "light"}.png")

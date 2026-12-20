@@ -31,7 +31,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = application as VelinApplication
-        if (savedInstanceState == null) graph.updates.checkAtLaunch()
         setContent {
             val appearance by graph.appearance.appearance.collectAsStateWithLifecycle()
             val dark = when (appearance.theme) {

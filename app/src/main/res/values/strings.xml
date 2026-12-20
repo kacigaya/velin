@@ -33,7 +33,7 @@
     <string name="settings_update_check">Check</string>
     <string name="settings_update_check_description">Check for updates</string>
     <string name="settings_update_auto">Check automatically</string>
-    <string name="settings_update_auto_summary">Once a day, on GitHub</string>
+    <string name="settings_update_auto_summary">At start, at most once a day, on GitHub</string>
     <string name="update_title">Velin %1$s is available</string>
     <string name="update_message">You have version %1$s. The update keeps your accounts and saved mail.</string>
     <string name="update_update">Update</string>

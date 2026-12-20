@@ -151,6 +151,7 @@ private fun MailApp(
     onAppearanceChange: (Appearance) -> Unit,
     updates: UpdateStore?,
 ) {
+    LaunchedEffect(updates) { updates?.checkAtLaunch() }
     val mailboxViewModel = viewModel(key = "mailbox-${account.id.value.value}") {
         MailboxViewModel(account, mailbox, mail)
     }

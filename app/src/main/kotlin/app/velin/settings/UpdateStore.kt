@@ -10,10 +10,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The in-app update check against the GitHub releases, and the user's choice to run it at launch. */
+/** The in-app update check against the GitHub releases, and the user's choice to run it after sign-in. */
 class UpdateStore(context: Context) {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val auto = MutableStateFlow(prefs.getBoolean(AUTO_CHECK, true))
+    private var launchCheckDone = false
     val autoCheck: StateFlow<Boolean> = auto.asStateFlow()
 
     val controller = UpdateController(
@@ -31,6 +32,8 @@ class UpdateStore(context: Context) {
     }
 
     fun checkAtLaunch() {
+        if (launchCheckDone) return
+        launchCheckDone = true
         if (auto.value) controller.check()
     }
 
