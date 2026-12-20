@@ -1,0 +1,210 @@
+package app.velin.core.notifications
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
+import androidx.core.app.NotificationCompat
+import org.robolectric.RuntimeEnvironment
+import app.velin.core.domain.*
+import java.io.File
+import java.nio.file.Files
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PushNotificationsTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private val file = File(Files.createTempDirectory("push").toFile(), "push.v1")
+    private val account = AccountId(ElementId("user1"))
+    private fun mail(element: String) = MailId(EntityId(ListId("list"), ElementId(element)))
+
+    private class Repository : PushRepository {
+        override val activeAccount = MutableStateFlow<AccountId?>(null)
+        override val removedAccounts = MutableSharedFlow<AccountId>(extraBufferCapacity = 4)
+        override val changedMails = MutableSharedFlow<Pair<AccountId, MailId>>(extraBufferCapacity = 4)
+        val registered = mutableListOf<String>()
+        var notices: (List<MailId>) -> Outcome<List<MailNotice>> = { Outcome.Success(emptyList()) }
+        val actions = mutableListOf<NoticeAction>()
+        override suspend fun register(account: AccountId, identifier: String): Outcome<Unit> {
+            registered += identifier; return Outcome.Success(Unit)
+        }
+        override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails)
+        override suspend fun act(account: AccountId, mail: MailId, action: NoticeAction): Outcome<Unit> {
+            actions += action; return Outcome.Success(Unit)
+        }
+    }
+    private class Server : PushServer {
+        var missed: MissedResult = MissedResult.None
+        val lastProcessed = mutableListOf<String?>()
+        override fun open(url: String, timeoutSeconds: Long) = SseOpen.Failed
+        override fun missed(url: String, user: String, lastProcessed: String?): MissedResult {
+            this.lastProcessed += lastProcessed; return missed
+        }
+    }
+    private class Jobs : PushNotifications.Jobs {
+        var scheduled = 0
+        override fun schedule() { scheduled++ }
+        override fun runNow() {}
+        override fun cancel() { scheduled = 0 }
+    }
+
+    private val repository = Repository()
+    private val server = Server()
+    private val jobs = Jobs()
+    private val store = PushStore(file) { key }
+
+    @Before fun setUp() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)
+        shadowOf(context.packageManager).addResolveInfoForIntent(launcher, ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply { packageName = context.packageName; name = "app.velin.MainActivity" }
+        })
+    }
+
+    private fun TestScope.push() = PushNotifications(context, repository, store, server, MailNotifier(context),
+        CoroutineScope(StandardTestDispatcher(testScheduler)), jobs, { false }, { 1_000 }, StandardTestDispatcher(testScheduler))
+
+    private fun notice(id: MailId, unread: Boolean = true) =
+        MailNotice(id, ConversationId(EntityId(ListId("conv"), ElementId(id.value.element.value))), Address("ana@tuta.com", "Ana"), "Hello", unread)
+
+    @Test
+    fun aSignedInAccountRegistersOnceWithOneIdentifier() = runTest {
+        val push = push()
+        push.start()
+        repository.activeAccount.value = account
+        advanceUntilIdle()
+        push.start()
+        advanceUntilIdle()
+        assertEquals(1, repository.registered.size)
+        assertEquals(44, repository.registered[0].length)
+        assertEquals(listOf("user1"), store.read().users)
+        assertEquals(repository.registered[0], push.identifier("user1"))
+        assertNull(push.identifier("other"))
+        assertEquals(1, jobs.scheduled)
+        repository.removedAccounts.emit(account)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), store.read().users)
+    }
+
+    @Test
+    fun missedMailShowsUnreadMailOnlyAndConfirmsTheLastId() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1"), lastProcessed = "old") }
+        server.missed = MissedResult.Found("""{"1702":[
+            {"1366":"me@tuta.com","1368":"user1","2319":[{"2317":"list","2318":"new"}]},
+            {"1366":"me@tuta.com","1368":"user1","2319":[{"2317":"list","2318":"read"}]},
+            {"1366":"me@tuta.com","1368":"other","2319":[{"2317":"list","2318":"x"}]}],"1722":"last"}""")
+        repository.notices = { ids -> Outcome.Success(ids.map { notice(it, unread = it.value.element.value != "read") }) }
+        var finished = false
+        push().runJob { finished = true }
+        advanceUntilIdle()
+        assertTrue(finished)
+        assertEquals(listOf("old"), server.lastProcessed)
+        assertEquals("last", store.read().lastProcessed)
+        val tags = manager.activeNotifications.map { it.tag }.toSet()
+        assertEquals(setOf("mail:user1:list/new", "summary:user1"), tags)
+        val shown = manager.activeNotifications.first { it.tag == "mail:user1:list/new" }.notification
+        assertEquals("Ana", shown.extras.getString(NotificationCompat.EXTRA_TITLE))
+        assertEquals("Hello", shown.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+        assertEquals("me@tuta.com", shown.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT).toString())
+        assertEquals(3, shown.actions.size)
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, shown.visibility)
+    }
+
+    @Test
+    fun withoutMetadataTheNotificationSaysOnlyNewMail() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1")) }
+        server.missed = MissedResult.Found("""{"1702":[{"1366":"me@tuta.com","1368":"user1","2319":[{"2317":"list","2318":"m"}]}],"1722":"last"}""")
+        repository.notices = { Outcome.Failed(Failure.Offline) }
+        push().runJob {}
+        advanceUntilIdle()
+        val shown = manager.activeNotifications.first { it.tag == "mail:user1:list/m" }.notification
+        assertEquals("New mail", shown.extras.getString(NotificationCompat.EXTRA_TITLE))
+    }
+
+    @Test
+    fun aMailReadElsewhereLosesItsNotification() = runTest {
+        val push = push()
+        MailNotifier(context).show("user1", "me@tuta.com", mail("m"), notice(mail("m")))
+        repository.notices = { ids -> Outcome.Success(ids.map { notice(it, unread = false) }) }
+        push.start()
+        advanceUntilIdle()
+        repository.changedMails.emit(account to mail("m"))
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun anUnauthorizedDownloadForgetsTheUser() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1")) }
+        server.missed = MissedResult.Unauthorized
+        push().runJob {}
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), store.read().users)
+    }
+
+    @Test
+    fun aQuickActionRunsAndRemovesTheNotification() = runTest {
+        val push = push()
+        MailNotifier(context).show("user1", "me@tuta.com", mail("m"), notice(mail("m")))
+        val action = shadowOf(manager.activeNotifications.first { it.tag == "mail:user1:list/m" }.notification.actions[1].actionIntent)
+            .savedIntent
+        val request = MailNotifier.request(action)!!
+        var done = false
+        push.act(request) { done = true }
+        advanceUntilIdle()
+        assertTrue(done)
+        assertEquals(listOf(NoticeAction.Archive), repository.actions)
+        assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aTapOpensTheConversationAndForgedIntentsAreIgnored() = runTest {
+        val push = push()
+        MailNotifier(context).show("user1", "me@tuta.com", mail("m"), notice(mail("m")))
+        val tap = shadowOf(manager.activeNotifications.first { it.tag == "mail:user1:list/m" }.notification.contentIntent).savedIntent
+        push.open(tap)
+        assertEquals(OpenMail("user1", "conv/m"), push.openRequests.value)
+        push.opened()
+        push.open(Intent(tap).putExtra("app.velin.extra.CONVERSATION", "../x"))
+        assertEquals(OpenMail("user1", null), push.openRequests.value)
+        push.opened()
+        push.open(Intent(tap).putExtra("app.velin.extra.ACCOUNT", "a b"))
+        assertNull(push.openRequests.value)
+        assertNull(MailNotifier.request(Intent("app.velin.action.MAIL_Delete")))
+    }
+
+    @Test
+    fun turningPushOffCancelsTheJobs() = runTest {
+        val push = push()
+        push.start()
+        advanceUntilIdle()
+        push.setEnabled(false)
+        advanceUntilIdle()
+        assertEquals(0, jobs.scheduled)
+        push.setEnabled(true)
+        advanceUntilIdle()
+        assertEquals(1, jobs.scheduled)
+    }
+}
