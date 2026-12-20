@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 data object MailboxRoute : NavKey
 
 @Serializable
+data object SearchRoute : NavKey
+
+@Serializable
 data class ConversationRoute(val conversationId: String) : NavKey
 
 /** An existing draft when [draftId] is set, a reply or forward of [respondTo] (UI id), otherwise new mail. */

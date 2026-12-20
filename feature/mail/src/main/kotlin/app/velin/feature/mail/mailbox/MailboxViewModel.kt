@@ -49,6 +49,7 @@ sealed interface MailboxEffect {
     data object OpenComposer : MailboxEffect
     data object OpenFolders : MailboxEffect
     data object OpenAccount : MailboxEffect
+    data object OpenSearch : MailboxEffect
     data class PickFolder(val mailIds: Set<String>) : MailboxEffect
     data class PickLabels(val mailIds: Set<String>) : MailboxEffect
     data class ActionFailed(val failure: Failure) : MailboxEffect
@@ -213,6 +214,7 @@ class MailboxViewModel(
             MailboxEvent.Compose -> effectChannel.trySend(MailboxEffect.OpenComposer)
             MailboxEvent.OpenFolders -> effectChannel.trySend(MailboxEffect.OpenFolders)
             MailboxEvent.OpenAccount -> effectChannel.trySend(MailboxEffect.OpenAccount)
+            MailboxEvent.OpenSearch -> effectChannel.trySend(MailboxEffect.OpenSearch)
             MailboxEvent.ToggleUnreadFilter -> setFilters(filters.value.copy(unread = !filters.value.unread))
             MailboxEvent.ToggleAttachmentFilter -> setFilters(filters.value.copy(attachments = !filters.value.attachments))
             is MailboxEvent.Archive -> moveTo(event.mailIds, DomainFolderKind.Archive)

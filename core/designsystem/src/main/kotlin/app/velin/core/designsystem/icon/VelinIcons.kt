@@ -60,6 +60,7 @@ object VelinIcons {
     @DrawableRes val RestoreFromTrash = R.drawable.ic_restore_from_trash
     @DrawableRes val ScheduleSend = R.drawable.ic_schedule_send
     @DrawableRes val SelectAll = R.drawable.ic_select_all
+    @DrawableRes val Search = R.drawable.ic_search
     @DrawableRes val Send = R.drawable.ic_send
     @DrawableRes val SendFilled = R.drawable.ic_send_filled
     @DrawableRes val Settings = R.drawable.ic_settings

@@ -170,6 +170,16 @@ internal class FakeMailRepo : MailRepository {
     var download: Outcome<File> = Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
     val downloads = mutableListOf<AttachmentId>()
     override suspend fun downloadAttachment(account: AccountId, id: AttachmentId): Outcome<File> = download.also { downloads += id }
-    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> = flowOf(Outcome.Success(emptyList()))
+    val searches = mutableListOf<String>()
+    var searchResult: (String) -> Outcome<List<MailSummary>> = { Outcome.Success(emptyList()) }
+    val coverage = MutableStateFlow(app.velin.core.domain.SearchCoverage(0, null, 0))
+    var olderResult: Outcome<Unit> = Outcome.Success(Unit)
+    var olderCalls = 0
+    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> {
+        searches += query
+        return flowOf(searchResult(query))
+    }
+    override fun searchCoverage(account: AccountId): Flow<app.velin.core.domain.SearchCoverage> = coverage
+    override suspend fun loadOlderMail(account: AccountId): Outcome<Unit> { olderCalls++; return olderResult }
     override fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>> = flowOf(emptyList())
 }

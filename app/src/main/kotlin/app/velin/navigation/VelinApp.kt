@@ -96,6 +96,10 @@ import app.velin.feature.mail.mailbox.MailboxEffect
 import app.velin.feature.mail.mailbox.MailboxEvent
 import app.velin.feature.mail.mailbox.MailboxScreen
 import app.velin.feature.mail.mailbox.MailboxViewModel
+import app.velin.feature.mail.search.SearchEffect
+import app.velin.feature.mail.search.SearchEvent
+import app.velin.feature.mail.search.SearchScreen
+import app.velin.feature.mail.search.SearchViewModel
 import app.velin.feature.mail.mailbox.SystemFolderRailItems
 import app.velin.feature.mail.model.FolderUi
 import app.velin.feature.mail.reader.ConversationEffect
@@ -196,6 +200,7 @@ private fun MailApp(
     val noViewer = stringResource(MailR.string.reader_no_viewer)
     val attachmentSaved = stringResource(R.string.attachment_saved)
     val attachmentNotSaved = stringResource(R.string.attachment_not_saved)
+    val loadOlderFailed = stringResource(MailR.string.search_load_older_failed)
 
     LaunchedEffect(mailboxViewModel) {
         mailboxViewModel.effects.collect { effect ->
@@ -224,6 +229,10 @@ private fun MailApp(
                 }
                 is MailboxEffect.ActionFailed -> scope.launch { snackbar.showSnackbar(actionFailed) }
                 MailboxEffect.OpenComposer -> backStack.showComposer(ComposerRoute())
+                MailboxEffect.OpenSearch -> if (backStack.lastOrNull() !is ComposerRoute) {
+                    backStack.removeAll { it is ConversationRoute || it == SearchRoute }
+                    backStack.add(SearchRoute)
+                }
                 // Account switching lands with its milestone.
                 MailboxEffect.OpenAccount -> scope.launch { snackbar.showSnackbar(notAvailable) }
             }
@@ -279,6 +288,18 @@ private fun MailApp(
         foldersExpanded = false
         scope.launch { drawerState.close() }
     }
+    val mailListPane = ListDetailSceneStrategy.listPane(
+        detailPlaceholder = {
+            MailPaneCard(rounded = true) {
+                StatusMessage(
+                    modifier = Modifier.fillMaxSize(),
+                    icon = painterResource(VelinIcons.Mail),
+                    title = stringResource(R.string.no_mail_selected),
+                    iconShape = MaterialShapes.Cookie12Sided.toShape(),
+                )
+            }
+        },
+    ) + ListDetailSceneStrategy.preferredPaneSize(width = 400.dp)
     AdaptiveShell(
         drawerState = drawerState,
         showRail = showRail,
@@ -324,20 +345,7 @@ private fun MailApp(
             popTransitionSpec = transitions.pop,
             predictivePopTransitionSpec = transitions.predictivePop,
             entryProvider = entryProvider {
-                entry<MailboxRoute>(
-                    metadata = ListDetailSceneStrategy.listPane(
-                        detailPlaceholder = {
-                            MailPaneCard(rounded = true) {
-                                StatusMessage(
-                                    modifier = Modifier.fillMaxSize(),
-                                    icon = painterResource(VelinIcons.Mail),
-                                    title = stringResource(R.string.no_mail_selected),
-                                    iconShape = MaterialShapes.Cookie12Sided.toShape(),
-                                )
-                            }
-                        },
-                    ) + ListDetailSceneStrategy.preferredPaneSize(width = 400.dp),
-                ) {
+                entry<MailboxRoute>(metadata = mailListPane) {
                     val state by mailboxViewModel.state.collectAsStateWithLifecycle()
                     MailboxScreen(
                         state = state,
@@ -349,6 +357,27 @@ private fun MailApp(
                         highlightOpenMail = twoPanes && backStack.lastOrNull() is ConversationRoute,
                         showComposeButton = !showRail && !composing,
                         rowsEnabled = !composing,
+                    )
+                }
+                entry<SearchRoute>(metadata = mailListPane) {
+                    val viewModel = viewModel(key = "search-${account.id.value.value}") { SearchViewModel(account, mail) }
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(viewModel) {
+                        viewModel.effects.collect { effect ->
+                            when (effect) {
+                                is SearchEffect.OpenConversation -> if (backStack.lastOrNull() !is ComposerRoute) {
+                                    backStack.showDetail(ConversationRoute(effect.conversationId))
+                                }
+                                SearchEffect.Close -> if (backStack.lastOrNull() !is ComposerRoute) backStack.popTo(MailboxRoute)
+                                is SearchEffect.LoadOlderFailed -> scope.launch { snackbar.showSnackbar(loadOlderFailed) }
+                            }
+                        }
+                    }
+                    SearchScreen(
+                        state = state,
+                        onEvent = { event -> if (!composing || event !is SearchEvent.Open) viewModel.onEvent(event) },
+                        highlightOpenMail = twoPanes && backStack.lastOrNull() is ConversationRoute,
+                        snackbarHostState = snackbar.takeUnless { composing },
                     )
                 }
                 entry<ConversationRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->

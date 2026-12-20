@@ -192,4 +192,33 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_apply">Apply</string>
     <string name="action_cancel_send">Cancel send</string>
+    <string name="search_open">Search mail</string>
+    <string name="search_hint">Search saved mail</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
+    <string name="search_searching">Searching</string>
+    <string name="search_start_title">Search saved mail</string>
+    <string name="search_start_body">Search subjects, names, addresses and the text of opened mail. Search works offline.</string>
+    <string name="search_empty_title">No matches</string>
+    <string name="search_empty_body">No saved mail matches. Load older mail to search further back.</string>
+    <string name="search_failed">Search failed. Try again.</string>
+    <string name="search_load_older">Load older mail</string>
+    <string name="search_loading_older">Loading older mail</string>
+    <string name="search_load_older_failed">Older mail could not load. Check the connection.</string>
+    <plurals name="search_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="search_coverage_all">
+        <item quantity="one">Searches all %d saved mail.</item>
+        <item quantity="other">Searches all %d saved mails.</item>
+    </plurals>
+    <plurals name="search_coverage_since">
+        <item quantity="one">Searches %1$d saved mail. All mail since %2$s is saved.</item>
+        <item quantity="other">Searches %1$d saved mails. All mail since %2$s is saved.</item>
+    </plurals>
+    <plurals name="search_coverage_missing">
+        <item quantity="one">Searches %d saved mail. Some folders are not saved yet.</item>
+        <item quantity="other">Searches %d saved mails. Some folders are not saved yet.</item>
+    </plurals>
 </resources>
