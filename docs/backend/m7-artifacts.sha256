@@ -1,0 +1,3 @@
+1043578d122edbb8fdb956a3a08b12840408bad90eb297306b511e3590ed05ab  core/sdk/build/native/artifacts/jniLibs/arm64-v8a/libtutasdk.so
+d8c40140a93e53b29891ba3ec57d8b83acf2d68847b8af2f03242df8d41ce42b  core/sdk/build/native/artifacts/jniLibs/x86_64/libtutasdk.so
+af3a500aafdbfe0b674471b2dffd13b20059227596e2d4a97c3cbfcf3670d33f  core/sdk/build/native/artifacts/host/libtutasdk.so
