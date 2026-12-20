@@ -117,6 +117,8 @@ class ComposerViewModel(
     private var response: DraftResponse? = null
     /** False until the user changes the loaded content. */
     private var edited = false
+    /** A new mail that starts with the signature closes without a draft until it is edited. */
+    private var prefilled = false
     /** Lowercase addresses with a key lookup in flight. */
     private val resolving = MutableStateFlow(emptySet<String>())
     private val passwords = MutableStateFlow(emptyMap<String, String>())
@@ -153,6 +155,7 @@ class ComposerViewModel(
         ComposerUiState(
             senders = active.map { it.address.address }.toImmutableList(),
             sender = from?.address?.address.orEmpty(),
+            senderNames = active.associate { it.address.address to it.address.name },
             to = fields.getValue(RecipientField.To).map { it.toUi(inFlight, rejectedKeys) }.toImmutableList(),
             cc = fields.getValue(RecipientField.Cc).map { it.toUi(inFlight, rejectedKeys) }.toImmutableList(),
             bcc = fields.getValue(RecipientField.Bcc).map { it.toUi(inFlight, rejectedKeys) }.toImmutableList(),
@@ -195,6 +198,15 @@ class ComposerViewModel(
                         return@launch
                     }
                 }
+            } else {
+                val text = mail.newMailText(account.id)
+                // Text typed while the signature loaded wins.
+                if (text.isNotEmpty() && body.text.isEmpty()) {
+                    prefilled = true
+                    body.setTextAndPlaceCursorAtEnd(text)
+                    body.edit { placeCursorBeforeCharAt(0) }
+                    Snapshot.sendApplyNotifications()
+                }
             }
             // The first emission is the loaded draft, so reopening never saves it unchanged.
             // Only addresses count: a finished key lookup is not an edit.
@@ -233,7 +245,7 @@ class ComposerViewModel(
         when (event) {
             ComposerEvent.Close -> viewModelScope.launch {
                 // An untouched reply or forward closes without a draft.
-                if (hasContent() && (edited || response == null)) {
+                if (hasContent() && (edited || (response == null && !prefilled))) {
                     val saved = save()
                     if (saved is Outcome.Failed) {
                         report(saved)

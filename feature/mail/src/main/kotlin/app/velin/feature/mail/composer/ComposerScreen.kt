@@ -176,6 +176,8 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
 data class ComposerUiState(
     val senders: ImmutableList<String> = persistentListOf(),
     val sender: String = "",
+    /** Sender name of each address in [senders]; blank when it has none. */
+    val senderNames: Map<String, String> = emptyMap(),
     val to: ImmutableList<ComposerRecipientUi> = persistentListOf(),
     val cc: ImmutableList<ComposerRecipientUi> = persistentListOf(),
     val bcc: ImmutableList<ComposerRecipientUi> = persistentListOf(),
@@ -391,6 +393,9 @@ private fun SendSplitButton(state: ComposerUiState, onEvent: (ComposerEvent) -> 
     )
 }
 
+private fun ComposerUiState.senderLabel(address: String): String =
+    senderNames[address]?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
+
 @Composable
 private fun SenderRow(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -404,12 +409,12 @@ private fun SenderRow(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FieldLabel(stringResource(R.string.composer_from))
-        Text(state.sender, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(state.senderLabel(state.sender), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (canChoose) {
             Icon(painterResource(VelinIcons.ExpandMore), contentDescription = null)
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 state.senders.forEach { address ->
-                    DropdownMenuItem(text = { Text(address) }, onClick = { open = false; onEvent(ComposerEvent.SelectSender(address)) })
+                    DropdownMenuItem(text = { Text(state.senderLabel(address)) }, onClick = { open = false; onEvent(ComposerEvent.SelectSender(address)) })
                 }
             }
         }

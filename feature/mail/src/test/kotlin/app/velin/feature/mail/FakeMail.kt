@@ -69,6 +69,8 @@ internal class FakeMailbox(folders: List<Folder>) : MailboxRepository {
 }
 
 internal class FakeMailRepo : MailRepository {
+    var signature = ""
+    override suspend fun newMailText(account: AccountId): String = signature
     val pages = mutableMapOf<FolderId, MutableStateFlow<MailPage>>()
     val moves = mutableListOf<Pair<List<MailId>, FolderId>>()
     var moveResult: Outcome<Unit> = Outcome.Success(Unit)

@@ -98,6 +98,24 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun newMailStartsWithTheSignatureAndClosesWithoutADraftUntilEdited() = runTest {
+        repo.signature = "\n-- \nAlex"
+        val vm = viewModel()
+        assertEquals("\n-- \nAlex", vm.body.text.toString())
+        assertEquals(0, vm.body.selection.start)
+        assertEquals(mapOf("alex@tuta.com" to "Alex"), vm.state.value.senderNames)
+        advanceTimeBy(5_000); runCurrent()
+        vm.onEvent(ComposerEvent.Close)
+        runCurrent()
+        assertTrue("an untouched signature saves nothing", repo.savedDrafts.isEmpty())
+        val edited = viewModel()
+        edit { edited.body.edit { insert(0, "Hi") } }
+        edited.onEvent(ComposerEvent.Close)
+        runCurrent()
+        assertEquals("Hi\n-- \nAlex", repo.savedDrafts.single().plainText)
+    }
+
+    @Test
     fun ignoresDuplicateRecipients() = runTest {
         val vm = viewModel()
         vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "lena@tuta.com")))
