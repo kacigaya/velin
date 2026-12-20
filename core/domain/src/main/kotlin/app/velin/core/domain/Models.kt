@@ -82,8 +82,16 @@ enum class ResponseKind { Reply, ReplyAll, Forward }
 data class DraftResponse(val previous: MailId, val kind: ResponseKind)
 data class MailPage(val mails: List<MailSummary>, val next: PageCursor?)
 enum class RecipientResolutionReason { InvalidAddress, KeyMismatch, RateLimited, InvalidKeyData, TrustStorageUnavailable }
-enum class UnsupportedReason { Unspecified, ScheduledSend, NonConfidentialSend, Attachments, ReplyOrForward, IdentityTrustStore, ExternalRecipient, CalendarMail, CustomReplyTo }
-enum class SendBlockReason { RecipientNotFound, KeyMismatch }
+enum class UnsupportedReason { Unspecified, ScheduledSend, Attachments, ReplyOrForward, IdentityTrustStore, CalendarMail, CustomReplyTo }
+/** [PasswordMissing]: confidential mail to an address without Tuta keys needs a password. [SharedMailbox]: a shared mailbox cannot send it. */
+enum class SendBlockReason { RecipientNotFound, KeyMismatch, PasswordMissing, SharedMailbox }
+/**
+ * [externalPasswords] maps each address without Tuta keys to the password that opens confidential mail. Kept in memory only.
+ * [sendAt] schedules the mail. With [allowUndo] the server holds the mail for a few seconds, see [SendReceipt.sendJob].
+ */
+class SendOptions(val externalPasswords: Map<String, String> = emptyMap(), val sendAt: Instant? = null, val allowUndo: Boolean = false)
+/** [sendJob] is set while the server still holds the mail for undo. */
+data class SendReceipt(val mail: MailId, val sendJob: EntityId? = null)
 sealed interface Failure {
     data object Offline : Failure
     /** The local send block could not be saved. Retry with this ID. [saved] is set when the server saved the draft. */

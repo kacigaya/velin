@@ -32,6 +32,8 @@ data class WriteDraft(val id: ReadId?, val sender: ReadAddress, val to: List<Rea
     val previous: ReadId? = null, val conversationType: Long = 0, val forwarded: List<ReadId> = emptyList(),
     val newFiles: List<WriteFile> = emptyList())
 class WriteFile(val name: String, val mimeType: String, val bytes: ByteArray)
+/** [passwords] maps an address without Tuta keys to its password. In memory only; JVM strings cannot be cleared. */
+class WriteSend(val passwords: Map<String, String> = emptyMap(), val sendAtMillis: Long? = null, val allowUndo: Boolean = false)
 data class SavedDraftRead(val id: ReadId, val added: List<ReadAttachment>)
 
 class TrustedIdentity(val key: ByteArray, val version: Long, val manual: Boolean)
@@ -48,7 +50,10 @@ interface SdkMailReader {
     suspend fun recipientFingerprint(address: String): String = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun verifyRecipient(address: String, fingerprint: String): Unit = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun untrustRecipient(address: String): Unit = throw SdkException(SdkFailure.DraftUnsupported)
-    suspend fun sendDraft(id: ReadId): Unit = throw SdkException(SdkFailure.DraftUnsupported)
+    /** Returns the send job while the server holds the mail for undo. */
+    suspend fun sendDraft(id: ReadId, options: WriteSend = WriteSend()): ReadId? = throw SdkException(SdkFailure.DraftUnsupported)
+    /** Stops an undoable send ([sendJob] set) or a scheduled mail. */
+    suspend fun cancelSend(mail: ReadId, sendJob: ReadId?): Unit = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun resolveRecipient(address: String): ReadRecipient = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun saveDraft(draft: WriteDraft): SavedDraftRead = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun loadDraft(id: ReadId): ReadMessage = throw SdkException(SdkFailure.DraftUnsupported)
@@ -109,7 +114,12 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
     override suspend fun untrustRecipient(address: String) {
         (trust ?: throw SdkException(SdkFailure.DraftUnsupported)).untrust(address)
     }
-    override suspend fun sendDraft(id: ReadId): Unit = api { facade.velinSendDraft(id.native()) }
+    override suspend fun sendDraft(id: ReadId, options: WriteSend): ReadId? = api {
+        require(options.sendAtMillis == null || options.sendAtMillis >= 0)
+        facade.velinSendDraft(id.native(), VelinSendOptions(options.passwords.map { (address, password) -> VelinExternalPassword(address, password) },
+            options.sendAtMillis?.toULong(), options.allowUndo)).sendJob?.readId()
+    }
+    override suspend fun cancelSend(mail: ReadId, sendJob: ReadId?): Unit = api { facade.velinCancelSend(mail.native(), sendJob?.native()) }
     override suspend fun resolveRecipient(address: String): ReadRecipient = api {
         val result = facade.velinResolveRecipient(address)
         ReadRecipient(result.internal, when (result.keyState) {

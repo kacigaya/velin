@@ -4,7 +4,8 @@ import app.velin.core.domain.*
 
 /** Decrypted source boundary. Implementations must authenticate before returning plaintext. */
 interface MailReadSource {
-    suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
+    suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> = Outcome.Failed(Failure.Unsupported)
+    suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: EntityId?): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     suspend fun recipientFingerprint(account: AccountId, address: String): Outcome<String> = Outcome.Failed(Failure.Unsupported)
     suspend fun verifyRecipient(account: AccountId, address: String, fingerprint: String): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)

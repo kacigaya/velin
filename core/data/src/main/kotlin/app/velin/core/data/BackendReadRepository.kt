@@ -700,11 +700,11 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
     override suspend fun verifyRecipient(account: AccountId, address: String, fingerprint: String): Outcome<Unit> = io { source.verifyRecipient(account, address, fingerprint) }
     override suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = io { source.untrustRecipient(account, address) }
     override suspend fun resolveRecipient(account: AccountId, address: String): Outcome<Recipient> = io { source.resolveRecipient(account, address) }
-    override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> = io(account, save = true) {
+    override suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> = io(account, save = true) {
         if (this.account(account).draftRejections[id.value].orEmpty().isNotEmpty()) {
             return@io Outcome.Failed(Failure.Protocol(409, "Rejected recipient fingerprint"))
         }
-        val result = source.sendDraft(account, id)
+        val result = source.sendDraft(account, id, options)
         if (result is Outcome.Success) {
             val state = this.account(account)
             state.messages.remove(id.value)
@@ -719,6 +719,9 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             }
         }
         result
+    }
+    override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: EntityId?): Outcome<Unit> = io(account) {
+        source.cancelSend(account, mail, sendJob)
     }
     override suspend fun report(account: AccountId, ids: List<MailId>, type: MailReportType): Outcome<Unit> = io(account) {
         if (ids.isEmpty()) Outcome.Success(Unit) else source.report(account, ids, type)

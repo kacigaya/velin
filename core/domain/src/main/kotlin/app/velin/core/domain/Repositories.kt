@@ -44,7 +44,9 @@ interface MailRepository {
     suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     suspend fun resolveRecipient(account: AccountId, address: String): Outcome<Recipient> = Outcome.Failed(Failure.Unsupported)
     suspend fun saveDraft(account: AccountId, draft: Draft): Outcome<SavedDraft>
-    suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit>
+    suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions = SendOptions()): Outcome<SendReceipt>
+    /** Stops a send that the server holds for undo, or a scheduled mail when [sendJob] is null. The mail returns to Drafts. */
+    suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: EntityId? = null): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
     /**
      * Reports mails to Tuta. Each report sends that mail's session key, so the server can read the mail: ask the
      * user first. Tuta team mail and mail deleted meanwhile are skipped.

@@ -40,7 +40,10 @@ class BackendReadRepositoryTest {
         var currentFolder = folder
         val label = Label(LabelId(entity("label")), "Work", null)
         var sendCalls = 0
-        override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> { sendCalls++; return actionResult() }
+        override suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> {
+            sendCalls++
+            return if (actionFailure) Outcome.Failed(Failure.Offline) else Outcome.Success(SendReceipt(id.value))
+        }
         var responded: RespondedMail? = null
         val marked = mutableListOf<MailId>()
         override suspend fun markResponded(account: AccountId, sent: MailId): Outcome<RespondedMail?> {
@@ -114,7 +117,7 @@ class BackendReadRepositoryTest {
             assertEquals(Outcome.Failed(Failure.Offline), repo.sendDraft(account, id))
             assertEquals(initial, pages.last())
             source.actionFailure = false
-            assertEquals(Outcome.Success(Unit), repo.sendDraft(account, id))
+            assertEquals(Outcome.Success(SendReceipt(id.value)), repo.sendDraft(account, id))
             withTimeout(5000) { while (pages.last().mails.isNotEmpty()) yield() }
             assertEquals(2, source.sendCalls)
             collector.cancelAndJoin()

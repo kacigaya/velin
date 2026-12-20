@@ -21,8 +21,12 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
     override suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = read(account) {
         it.untrustRecipient(address.trim().lowercase(java.util.Locale.ROOT))
     }
-    override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> = read(account) { sdk ->
-        sdk.sendDraft(id.value.value.readId())
+    override suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> = read(account) { sdk ->
+        val job = sdk.sendDraft(id.value.value.readId(), WriteSend(options.externalPasswords, options.sendAt?.toEpochMilli(), options.allowUndo))
+        SendReceipt(id.value, job?.domain())
+    }
+    override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: EntityId?): Outcome<Unit> = read(account) { sdk ->
+        sdk.cancelSend(mail.value.readId(), sendJob?.readId())
     }
     override suspend fun resolveRecipient(account: AccountId, address: String): Outcome<Recipient> {
         // RecipientsModel cleans addresses before resolving their type.
@@ -227,11 +231,9 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
                 SdkFailure.IdentityTrustStorage -> Failure.RecipientResolution(RecipientResolutionReason.TrustStorageUnavailable)
                 SdkFailure.SendUnsupported -> Failure.Unsupported.Operation(when (e.reason) {
                     1 -> UnsupportedReason.ScheduledSend
-                    2 -> UnsupportedReason.NonConfidentialSend
                     3 -> UnsupportedReason.Attachments
                     4 -> UnsupportedReason.ReplyOrForward
                     5 -> UnsupportedReason.IdentityTrustStore
-                    6 -> UnsupportedReason.ExternalRecipient
                     7 -> UnsupportedReason.CalendarMail
                     8 -> UnsupportedReason.CustomReplyTo
                     else -> UnsupportedReason.Unspecified
@@ -239,6 +241,8 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
                 SdkFailure.SendBlocked -> when (e.reason) {
                     0 -> Failure.SendBlocked(SendBlockReason.RecipientNotFound, e.recipientIndices)
                     1 -> Failure.SendBlocked(SendBlockReason.KeyMismatch, e.recipientIndices)
+                    2 -> Failure.SendBlocked(SendBlockReason.PasswordMissing, e.recipientIndices)
+                    3 -> Failure.SendBlocked(SendBlockReason.SharedMailbox, e.recipientIndices)
                     else -> Failure.Protocol(502)
                 }
                 SdkFailure.RecipientRateLimited -> Failure.RecipientResolution(RecipientResolutionReason.RateLimited)
