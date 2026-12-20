@@ -1,5 +1,7 @@
 package app.velin.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.res.painterResource
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
@@ -61,7 +63,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import app.kit.ui.openLink
 import app.velin.R
 import app.velin.settings.Appearance
-import app.velin.core.designsystem.component.StatusMessage
+import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
 import app.velin.core.domain.Account
@@ -319,7 +321,8 @@ private fun MailApp(
                         detailPlaceholder = {
                             MailPaneCard(rounded = true) {
                                 StatusMessage(
-                                    icon = VelinIcons.Mail,
+                                    modifier = Modifier.fillMaxSize(),
+                                    icon = painterResource(VelinIcons.Mail),
                                     title = stringResource(R.string.no_mail_selected),
                                     iconShape = MaterialShapes.Cookie12Sided.toShape(),
                                 )
@@ -581,7 +584,8 @@ private fun MailPaneCard(rounded: Boolean, modifier: Modifier = Modifier, conten
 private fun SignedInWithoutMail(account: Account, auth: AuthRepository) {
     val scope = rememberCoroutineScope()
     StatusMessage(
-        icon = VelinIcons.Mail,
+        modifier = Modifier.fillMaxSize(),
+        icon = painterResource(VelinIcons.Mail),
         title = stringResource(R.string.signed_in_as, account.address.address),
         body = stringResource(R.string.mail_not_available_yet),
         actionLabel = stringResource(R.string.sign_out),

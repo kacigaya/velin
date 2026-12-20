@@ -1,5 +1,8 @@
 package app.velin.feature.mail.mailbox
 
+import java.time.format.DateTimeFormatter
+import app.kit.ui.rememberTimeFormatter
+import app.kit.ui.formatListDate
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -80,9 +83,10 @@ fun MailRow(
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1),
     enabled: Boolean = true,
+    timeFormatter: DateTimeFormatter = rememberTimeFormatter(),
 ) {
     val colors = MaterialTheme.colorScheme
-    val date = formatListDate(mail.receivedAt)
+    val date = formatListDate(mail.receivedAt, timeFormatter)
     val description = mailDescription(mail, date)
     val archiveLabel = stringResource(R.string.action_archive)
     val trashLabel = stringResource(if (actions.trashDeletes) R.string.action_delete_forever else R.string.action_trash)

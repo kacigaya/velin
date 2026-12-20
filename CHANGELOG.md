@@ -9,6 +9,7 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 - The subject gets its own line. Status icons sit beside the time, and labels show on a line below, with their color.
 - Filter the list to unread mail or mail with attachments. The search bar is gone until search works.
+- Times follow the 12- or 24-hour setting of Android, also when you change it while Velin runs.
 
 ### Conversation
 

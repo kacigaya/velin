@@ -1,5 +1,9 @@
 package app.velin.feature.mail.mailbox
 
+import java.time.format.DateTimeFormatter
+import app.kit.ui.rememberTimeFormatter
+import app.kit.ui.dayGroup
+import app.kit.ui.DayGroup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -83,8 +87,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.velin.core.designsystem.component.LoadingPane
-import app.velin.core.designsystem.component.StatusMessage
+import app.kit.ui.LoadingPane
+import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.feature.mail.R
 import app.velin.feature.mail.model.AccountUi
@@ -270,12 +274,13 @@ private fun MailList(
         },
     ) {
         if (initialLoading) {
-            LoadingPane(stringResource(R.string.mailbox_loading))
+            LoadingPane(stringResource(R.string.mailbox_loading), Modifier.fillMaxSize())
             return@PullToRefreshBox
         }
         if (state.mails.isEmpty()) {
             StatusMessage(
-                icon = state.folder?.kind?.let(::folderIcon) ?: VelinIcons.Inbox,
+                modifier = Modifier.fillMaxSize(),
+                icon = painterResource(state.folder?.kind?.let(::folderIcon) ?: VelinIcons.Inbox),
                 title = stringResource(R.string.mailbox_empty_title),
                 body = stringResource(if (state.filters.active) R.string.mailbox_filter_empty_body else R.string.mailbox_empty_body),
                 iconShape = MaterialShapes.SoftBurst.toShape(),
@@ -285,6 +290,7 @@ private fun MailList(
         }
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
+        val timeFormatter = rememberTimeFormatter()
         LazyColumn(
             state = listState,
             // Inside the refresh box, so a drag down expands the title before it starts a refresh.
@@ -294,9 +300,9 @@ private fun MailList(
             contentPadding = PaddingValues(bottom = if (selectionMode || showComposeButton) 96.dp else 16.dp),
         ) {
             itemsIndexed(state.mails, key = { _, mail -> mail.id }, contentType = { _, _ -> "mail" }) { index, mail ->
-                val group = mailDayGroup(mail.receivedAt, today, zone)
-                val firstInGroup = index == 0 || mailDayGroup(state.mails[index - 1].receivedAt, today, zone) != group
-                val lastInGroup = index == state.mails.lastIndex || mailDayGroup(state.mails[index + 1].receivedAt, today, zone) != group
+                val group = dayGroup(mail.receivedAt, today, zone)
+                val firstInGroup = index == 0 || dayGroup(state.mails[index - 1].receivedAt, today, zone) != group
+                val lastInGroup = index == state.mails.lastIndex || dayGroup(state.mails[index + 1].receivedAt, today, zone) != group
                 Column(Modifier.animateItem()) {
                     if (index == 0) {
                         AnimatedVisibility(
@@ -309,9 +315,9 @@ private fun MailList(
                         Text(
                             text = stringResource(
                                 when (group) {
-                                    MailDayGroup.Today -> R.string.mailbox_today
-                                    MailDayGroup.Yesterday -> R.string.mailbox_yesterday
-                                    MailDayGroup.Earlier -> R.string.mailbox_earlier
+                                    DayGroup.Today -> R.string.mailbox_today
+                                    DayGroup.Yesterday -> R.string.mailbox_yesterday
+                                    DayGroup.Earlier -> R.string.mailbox_earlier
                                 },
                             ),
                             style = MaterialTheme.typography.labelLarge,
@@ -323,6 +329,7 @@ private fun MailList(
                     SwipeableMailRow(
                         mail = mail,
                         folderKind = state.folder?.kind,
+                        timeFormatter = timeFormatter,
                         selected = if (selectionMode) mail.id in state.selectedIds
                             else highlightOpenMail && mail.id == state.openMailId,
                         selectionMode = selectionMode,
@@ -349,6 +356,7 @@ private fun MailList(
 private fun SwipeableMailRow(
     mail: MailSummaryUi,
     folderKind: FolderKind?,
+    timeFormatter: DateTimeFormatter,
     selected: Boolean,
     selectionMode: Boolean,
     enabled: Boolean,
@@ -396,6 +404,7 @@ private fun SwipeableMailRow(
                 onLongClick = { onEvent(MailboxEvent.ToggleSelection(mail.id)) },
                 actions = actions,
                 shapes = shapes,
+                timeFormatter = timeFormatter,
             )
         }
     }

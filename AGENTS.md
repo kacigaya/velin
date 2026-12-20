@@ -33,7 +33,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 - `core/html/`: HTML mail sanitizer (jsoup).
 - `feature/auth/`, `feature/mail/`: sign-in, and the mailbox, reader, and composer.
 - `site/`: download website. `tools/`: repo scripts and the native SDK build. `docs/`: long-form documents.
-- `kit/`: shared Compose UI submodule. `:core:designsystem` exposes `app.kit:theme`. `:app` uses `app.kit:ui`.
+- `kit/`: shared Compose UI submodule. `:core:designsystem` exposes `app.kit:theme`. `:app` and `:feature:mail` use `app.kit:ui`: status views, settings rows, About and license screens, links, and list dates.
 - `assets/`: logo, demo video, and README art. `licenses/`: third-party license texts.
 
 ## Architecture

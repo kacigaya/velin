@@ -90,15 +90,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
-import app.velin.core.designsystem.component.LoadingPane
+import app.kit.ui.LoadingPane
 import app.velin.core.designsystem.component.SenderAvatar
-import app.velin.core.designsystem.component.StatusMessage
+import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.feature.mail.R
 import app.velin.feature.mail.mailbox.LabelChip
 import app.velin.feature.mail.mailbox.OverflowAction
 import app.velin.feature.mail.mailbox.OverflowMenu
-import app.velin.feature.mail.mailbox.formatListDate
+import app.kit.ui.formatListDate
+import app.kit.ui.rememberTimeFormatter
 import app.velin.feature.mail.model.AttachmentUi
 import app.velin.feature.mail.model.BodyUi
 import app.velin.feature.mail.model.ConversationUi
@@ -224,17 +225,20 @@ fun ConversationScreen(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).clipToBounds()) {
                 when (state) {
-                    ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading))
+                    ConversationUiState.Loading -> LoadingPane(stringResource(R.string.reader_loading), Modifier.fillMaxSize())
                     ConversationUiState.NotFound -> StatusMessage(
-                        icon = VelinIcons.Mail,
+                        modifier = Modifier.fillMaxSize(),
+                        icon = painterResource(VelinIcons.Mail),
                         title = stringResource(R.string.reader_not_found),
                     )
                     ConversationUiState.Unsupported -> StatusMessage(
-                        icon = VelinIcons.Mail,
+                        modifier = Modifier.fillMaxSize(),
+                        icon = painterResource(VelinIcons.Mail),
                         title = stringResource(R.string.reader_unsupported),
                     )
                     ConversationUiState.Failed -> StatusMessage(
-                        icon = VelinIcons.CloudOff,
+                        modifier = Modifier.fillMaxSize(),
+                        icon = painterResource(VelinIcons.CloudOff),
                         title = stringResource(R.string.reader_failed),
                     )
                     is ConversationUiState.Loaded -> {
@@ -462,7 +466,7 @@ private fun MessageHeader(message: MessageUi, expanded: Boolean, modifier: Modif
                 )
             }
             Text(
-                text = formatListDate(message.sentAt),
+                text = formatListDate(message.sentAt, rememberTimeFormatter()),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

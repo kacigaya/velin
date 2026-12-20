@@ -18,7 +18,7 @@ The official Android app is a WebView shell around the TypeScript client. Its na
 | Module | Owner | Responsibility |
 |---|---|---|
 | `:app` | UI | Activity, theme root, navigation, adaptive shell, DI wiring. |
-| `:core:designsystem` | UI | Theme, color schemes, icons, shared components. |
+| `:core:designsystem` | UI | `VelinBrand` for kit's `KitTheme`, icons, the sender avatar, back-gesture progress. |
 | `:feature:auth` | UI | Sign-in, two-step verification, saved accounts. |
 | `:feature:mail` | UI | Mailbox list, folder pane, conversation reader, composer, ViewModels. |
 | `:core:domain` | Backend | Domain models and repository interfaces. Pure Kotlin. |

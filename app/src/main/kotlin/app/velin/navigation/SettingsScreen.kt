@@ -1,6 +1,5 @@
 package app.velin.navigation
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +18,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -40,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -50,6 +45,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import app.kit.ui.DynamicColorRow
+import app.kit.ui.SettingsGroup
+import app.kit.ui.SettingsRow
 import app.kit.ui.ThemePicker
 import app.kit.ui.dynamicColorAvailable
 import app.velin.R
@@ -58,8 +55,6 @@ import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
 import app.velin.settings.Appearance
 import app.kit.theme.ThemeMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -127,7 +122,7 @@ internal fun SettingsScreen(
                 }
                 item {
                     val count = if (dynamicColorAvailable) 4 else 3
-                    SettingsGroup(stringResource(R.string.settings_appearance)) {
+                    SettingsGroup(title = stringResource(R.string.settings_appearance)) {
                         ThemePicker(
                             themeMode = appearance.theme,
                             onThemeModeChange = { onAppearanceChange(appearance.copy(theme = it)) },
@@ -146,36 +141,59 @@ internal fun SettingsScreen(
                             count = count,
                         )
                         SettingsRow(
-                            VelinIcons.Visibility, stringResource(R.string.settings_display),
-                            stringResource(R.string.settings_in_android), colors.secondaryContainer, colors.onSecondaryContainer,
-                            ListItemDefaults.segmentedShapes(count - 2, count), trailing = { ExternalIcon() }, onClick = onDisplaySettings,
+                            title = stringResource(R.string.settings_display),
+                            summary = stringResource(R.string.settings_in_android),
+                            icon = painterResource(VelinIcons.Visibility),
+                            index = count - 2,
+                            count = count,
+                            trailing = { ExternalIcon() },
+                            onClick = onDisplaySettings,
                         )
                         SettingsRow(
-                            VelinIcons.Accessibility, stringResource(R.string.settings_accessibility),
-                            stringResource(R.string.settings_in_android), colors.tertiaryContainer, colors.onTertiaryContainer,
-                            ListItemDefaults.segmentedShapes(count - 1, count), trailing = { ExternalIcon() }, onClick = onAccessibilitySettings,
+                            title = stringResource(R.string.settings_accessibility),
+                            summary = stringResource(R.string.settings_in_android),
+                            icon = painterResource(VelinIcons.Accessibility),
+                            index = count - 1,
+                            count = count,
+                            tileColor = colors.tertiaryContainer,
+                            iconColor = colors.onTertiaryContainer,
+                            trailing = { ExternalIcon() },
+                            onClick = onAccessibilitySettings,
                         )
                     }
                 }
                 item {
-                    SettingsGroup(stringResource(R.string.settings_privacy)) {
+                    SettingsGroup(title = stringResource(R.string.settings_privacy)) {
                         SettingsRow(
-                            VelinIcons.Image, stringResource(R.string.settings_remote_images),
-                            stringResource(R.string.settings_remote_images_summary), colors.secondaryContainer, colors.onSecondaryContainer,
+                            title = stringResource(R.string.settings_remote_images),
+                            summary = stringResource(R.string.settings_remote_images_summary),
+                            icon = painterResource(VelinIcons.Image),
                         )
                     }
                 }
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    SettingsGroup {
                         SettingsRow(
-                            VelinIcons.Info, stringResource(R.string.about_title),
-                            stringResource(R.string.settings_about_summary), colors.surfaceContainerHighest, colors.onSurfaceVariant,
-                            ListItemDefaults.segmentedShapes(0, 2), trailing = { ForwardIcon() }, onClick = onAbout,
+                            title = stringResource(R.string.about_title),
+                            summary = stringResource(R.string.settings_about_summary),
+                            icon = painterResource(VelinIcons.Info),
+                            index = 0,
+                            count = 2,
+                            tileColor = colors.surfaceContainerHighest,
+                            iconColor = colors.onSurfaceVariant,
+                            trailing = { ForwardIcon() },
+                            onClick = onAbout,
                         )
                         SettingsRow(
-                            VelinIcons.Logout, stringResource(if (signingOut) R.string.settings_signing_out else R.string.sign_out),
-                            account.address.address, colors.surfaceContainerHighest, colors.onSurfaceVariant,
-                            ListItemDefaults.segmentedShapes(1, 2), enabled = !signingOut, onClick = { confirmSignOut = true },
+                            title = stringResource(if (signingOut) R.string.settings_signing_out else R.string.sign_out),
+                            summary = account.address.address,
+                            icon = painterResource(VelinIcons.Logout),
+                            index = 1,
+                            count = 2,
+                            enabled = !signingOut,
+                            tileColor = colors.surfaceContainerHighest,
+                            iconColor = colors.onSurfaceVariant,
+                            onClick = { confirmSignOut = true },
                         )
                     }
                 }
@@ -212,74 +230,3 @@ private fun ForwardIcon() = Icon(
     contentDescription = null,
     modifier = Modifier.rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f),
 )
-
-@Composable
-private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.padding(start = 8.dp).semantics { heading() }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
-    }
-}
-
-/** [toggle] makes the whole row a switch: its value and change handler. */
-@Composable
-private fun SettingsRow(
-    @DrawableRes icon: Int,
-    title: String,
-    summary: String,
-    tileColor: Color,
-    iconColor: Color,
-    shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1),
-    enabled: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
-    toggle: Pair<Boolean, (Boolean) -> Unit>? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    val tile: @Composable () -> Unit = {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = tileColor,
-            contentColor = iconColor,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(8.dp).size(24.dp))
-        }
-    }
-    val supporting: @Composable () -> Unit = { Text(summary) }
-    val headline: @Composable () -> Unit = { Text(title, style = MaterialTheme.typography.titleMedium) }
-    val colors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        selectedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-    )
-    when {
-        toggle != null -> SegmentedListItem(
-            checked = toggle.first,
-            onCheckedChange = toggle.second,
-            modifier = Modifier.semantics { role = Role.Switch },
-            enabled = enabled,
-            shapes = shapes,
-            colors = colors,
-            leadingContent = tile,
-            supportingContent = supporting,
-            trailingContent = trailing,
-            content = headline,
-        )
-        onClick != null -> SegmentedListItem(
-            onClick = onClick,
-            enabled = enabled,
-            shapes = shapes,
-            colors = colors,
-            leadingContent = tile,
-            supportingContent = supporting,
-            trailingContent = trailing,
-            content = headline,
-        )
-        else -> SegmentedListItem(
-            shapes = shapes,
-            colors = colors,
-            leadingContent = tile,
-            supportingContent = supporting,
-            trailingContent = trailing,
-            content = headline,
-        )
-    }
-}
