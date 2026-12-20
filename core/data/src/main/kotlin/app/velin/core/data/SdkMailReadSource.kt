@@ -152,7 +152,7 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
             Folder(FolderId(it.id.domain()), it.name, folderKind(it.kind), unreadOrZero(sdk, it),
                 it.parent?.let { p -> FolderId(p.domain()) })
         }
-        MailboxSnapshot(folders, labels, sdk.senders().map { SenderAlias(it.address(), enabled = true) },
+        MailboxSnapshot(folders, labels, sdk.senders().defaultFirst(sdk).map { SenderAlias(it.address(), enabled = true) },
             sets.filter { it.kind != 7L }.associate { it.entries to it.id.domain() })
     }
     override suspend fun locate(account: AccountId, ids: List<MailId>): Outcome<Map<MailId, LocatedMail?>> = read(account) { sdk ->

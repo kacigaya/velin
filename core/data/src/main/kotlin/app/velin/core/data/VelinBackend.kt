@@ -41,8 +41,10 @@ class VelinBackend(context: Context, readSource: MailReadSource? = null,
         pushIdentifier = pushIdentifier)
     private val reads: BackendReadRepository = BackendReadRepository(readSource ?: SdkMailReadSource(repository),
         File(context.applicationContext.cacheDir, "mail-attachments"), offline, java.time.Instant::now)
+    private val settingsRepository = BackendSettingsRepository(repository, reads::folders, reads::move) { reads.refreshMailbox(it) }
     val mailbox: app.velin.core.domain.MailboxRepository = reads
-    val mail: app.velin.core.domain.MailRepository = reads
+    val mail: app.velin.core.domain.MailRepository = SignedMailRepository(reads, settingsRepository::signature)
+    val settings: app.velin.core.domain.SettingsRepository = settingsRepository
     val auth: AuthRepository = repository
     private val pushes = BackendPushRepository(repository) { account ->
         store.all().firstOrNull { it.user == account.value.value }?.let { c ->
@@ -60,6 +62,7 @@ class VelinBackend(context: Context, readSource: MailReadSource? = null,
                 val next = (state as? AuthState.Active)?.account?.id
                 if (next != active) {
                     reads.clear()
+                    settingsRepository.clear()
                     next?.let { reads.open(it) }
                 }
                 active = next
@@ -73,7 +76,11 @@ class VelinBackend(context: Context, readSource: MailReadSource? = null,
         events.events.collect { event ->
             when (event) {
                 is SyncEvent.Connected -> reads.connected(account, event.replay)
-                is SyncEvent.Batch -> { reads.apply(account, event); pushes.changed(account, event) }
+                is SyncEvent.Batch -> {
+                    reads.apply(account, event)
+                    pushes.changed(account, event)
+                    launch { settingsRepository.onBatch(account, event.changes) }
+                }
                 SyncEvent.CaughtUp -> reads.caughtUp(account)
             }
         }
