@@ -9,8 +9,8 @@ import app.velin.core.domain.*
 import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -72,7 +72,7 @@ class PushNotifications internal constructor(
     private val checks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val downloads = Channel<Unit>(Channel.CONFLATED)
     private val registering = Mutex()
-    private val forgets = AtomicInteger()
+    private val forgets = ConcurrentHashMap<String, Int>()
     @Volatile private var accounts: List<AccountId> = emptyList()
     private var started = false
 
@@ -171,15 +171,15 @@ class PushNotifications internal constructor(
 
     /**
      * NativePushServiceApp.ts:48-60: each signed-in account registers once. A failure retries at the next start. A
-     * sign-out or other [forget] during the call drops the result, and the next call registers again.
+     * sign-out or other [forget] of that account during the call drops its result, and the next call registers again.
      */
     private suspend fun register() = registering.withLock {
         for (account in accounts) {
             if (!enabledState.value || account.value.value in store.read().users) continue
-            val forgot = forgets.get()
+            val forgot = forgets[account.value.value]
             val state = store.update { it.copy(identifier = it.identifier ?: newIdentifier()) }
             if (repository.register(account, state.identifier!!) is Outcome.Success && account in repository.accounts.first()) {
-                store.update { if (forgets.get() != forgot) it else it.copy(users = it.users + account.value.value) }
+                store.update { if (forgets[account.value.value] != forgot) it else it.copy(users = it.users + account.value.value) }
             }
         }
         refresh()
@@ -198,7 +198,7 @@ class PushNotifications internal constructor(
 
     /** TutanotaNotificationsHandler.kt:358-368: a refused user, a sign-out or a removed account. */
     private fun forget(user: String) {
-        forgets.incrementAndGet()
+        forgets.merge(user, 1, Int::plus)
         store.update { it.copy(users = it.users - user) }
         notifier.cancelAccount(user)
         refresh()

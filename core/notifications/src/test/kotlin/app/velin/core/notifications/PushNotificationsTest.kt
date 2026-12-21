@@ -174,6 +174,21 @@ class PushNotificationsTest {
     }
 
     @Test
+    fun aForgetOfAnotherUserKeepsTheRegistration() = runTest {
+        repository.beforeRegister = {
+            repository.beforeRegister = {}
+            delay(1)
+            repository.removedAccounts.emit(AccountId(ElementId("other")))
+            delay(1)
+        }
+        push().start()
+        repository.accounts.value = listOf(account)
+        advanceUntilIdle()
+        assertEquals(1, repository.registered.size)
+        assertEquals(listOf("user1"), store.read().users)
+    }
+
+    @Test
     fun missedMailShowsUnreadMailOnlyAndConfirmsTheLastId() = runTest {
         store.update { it.copy(identifier = "id", users = listOf("user1"), lastProcessed = "old") }
         server.missed = MissedResult.Found("""{"1702":[
