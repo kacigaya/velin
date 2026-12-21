@@ -197,6 +197,27 @@ class BackendAuthRepositoryTest {
             assertTrue(f.store.all().isEmpty())
         } finally { f.close() }
     }
+    @Test fun switchingAccountsKeepsOtherSavedAccounts() = runBlocking {
+        val f = Fixture()
+        try {
+            f.login()
+            val first = (f.repo.state.value as AuthState.Active).account.id
+            val second = AccountId(ElementId("second"))
+            f.store.save(SavedCredentials("b@example.invalid", "second", token, ByteArray(32)))
+            f.repo.resume(second)
+            assertEquals(second, (f.repo.state.value as AuthState.Active).account.id)
+            assertEquals(2, f.loaded); assertEquals(1, f.closed)
+            assertEquals(listOf(first, second), f.repo.accounts.value.map { it.id })
+            assertEquals(Outcome.Success(Unit), f.repo.signOut(first))
+            assertEquals(second, (f.repo.state.value as AuthState.Active).account.id)
+            assertEquals(1, f.closed)
+            assertEquals(listOf(first), f.forgotten)
+            assertEquals(listOf(second), f.repo.accounts.value.map { it.id })
+            assertEquals(Outcome.Success(Unit), f.repo.removeSavedAccount(second))
+            assertTrue(f.repo.state.value is AuthState.Credentials)
+            assertTrue(f.repo.accounts.value.isEmpty())
+        } finally { f.close() }
+    }
     @Test fun offlineResumeOpensSavedMailUntilSessionLoads() = runBlocking {
         val f = Fixture()
         try {

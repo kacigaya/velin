@@ -32,6 +32,8 @@ internal class BackendAuthRepository(
 ) : AuthRepository, SessionReadAccess {
     private val mutableState = MutableStateFlow<AuthState>(AuthState.Credentials(emptyList(), busy = true))
     override val state: StateFlow<AuthState> = mutableState.asStateFlow()
+    private val savedAccounts = MutableStateFlow<List<Account>>(emptyList())
+    override val accounts: StateFlow<List<Account>> = savedAccounts.asStateFlow()
     private val mutex = Mutex()
     private var generation = 0L
     private var closed = false
@@ -54,7 +56,8 @@ internal class BackendAuthRepository(
             if (!closed && generation == 0L) try { credentials() } catch (_: Exception) { credentialsError(AuthError.Unknown) }
         }
     }
-    private fun accounts() = store.all().map { account(it) }
+    private fun accounts() = store.all().map { account(it) }.also { savedAccounts.value = it }
+    private fun publishAccounts() { try { accounts() } catch (_: Exception) {} }
     private fun account(c: SavedCredentials) = Account(AccountId(ElementId(c.user)), Address(c.login))
     private fun credentials() {
         try { mutableState.value = AuthState.Credentials(accounts()) }
@@ -146,6 +149,7 @@ internal class BackendAuthRepository(
             mutex.withLock {
                 if (generation == ticket) {
                     store.save(c)
+                    publishAccounts()
                     session = loaded; keep = true; pending = null; resuming = null
                     mutableState.value = AuthState.Active(account(c))
                 }
@@ -270,6 +274,7 @@ internal class BackendAuthRepository(
         mutex.withLock {
             try {
                 store.remove(account.value.value)
+                publishAccounts()
                 if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
                 if (mutableState.value !is AuthState.Active && pending == null) credentials()
                 Outcome.Success(Unit)
@@ -283,6 +288,7 @@ internal class BackendAuthRepository(
                 val c = store.all().firstOrNull { it.user == account.value.value }
                 if (c != null) service.revoke(c.token, pushIdentifier(c.user))
                 store.remove(account.value.value)
+                publishAccounts()
                 if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
                 if (mutableState.value !is AuthState.Active && pending == null) credentials()
                 Outcome.Success(Unit)

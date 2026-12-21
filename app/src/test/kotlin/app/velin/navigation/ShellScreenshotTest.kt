@@ -176,6 +176,7 @@ internal object FakeGraph : AppGraph {
 
     override val auth = object : AuthRepository {
         override val state: Flow<AuthState> = MutableStateFlow(AuthState.Active(account))
+        override val accounts: Flow<List<Account>> = MutableStateFlow(listOf(account))
         override suspend fun signIn(address: String, password: CharArray) = Unit
         override suspend fun answerSecondFactor(answer: SecondFactorAnswer) = Unit
         override suspend fun cancelSignIn() = Unit

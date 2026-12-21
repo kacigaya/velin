@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface AuthRepository {
     val state: Flow<AuthState>
+    /** Accounts signed in on this device. Each opens without its password. The most recently opened is last. */
+    val accounts: Flow<List<Account>>
     /** Takes ownership of password and clears it after use. Never log it. */
     suspend fun signIn(address: String, password: CharArray)
     suspend fun answerSecondFactor(answer: SecondFactorAnswer)

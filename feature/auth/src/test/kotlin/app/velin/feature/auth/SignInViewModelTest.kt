@@ -27,6 +27,7 @@ import org.junit.Test
 class SignInViewModelTest {
     private class FakeAuth : AuthRepository {
         override val state = MutableStateFlow<AuthState>(AuthState.Credentials(emptyList()))
+        override val accounts = MutableStateFlow<List<Account>>(emptyList())
         val calls = mutableListOf<String>()
         override suspend fun signIn(address: String, password: CharArray) { calls += "signIn:$address:${String(password)}" }
         override suspend fun answerSecondFactor(answer: SecondFactorAnswer) { calls += "2fa:$answer" }
