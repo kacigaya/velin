@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_LARGE_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -176,9 +179,11 @@ fun VelinApp(
         state == null -> Unit // First emission is immediate; nothing to draw before it.
         state is AuthState.Active && !addingAccount -> key(state.account.id) {
             if (mailbox != null && mail != null) {
-                MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
-                    accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true },
-                    onComposingChange = { composing = it })
+                CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+                    MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
+                        accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true },
+                        onComposingChange = { composing = it })
+                }
             } else {
                 SignedInWithoutMail(state.account, graph.auth)
             }

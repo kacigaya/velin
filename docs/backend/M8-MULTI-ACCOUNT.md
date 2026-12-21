@@ -66,7 +66,10 @@ in-memory mail state and opens the new account:
 In the app, `MailApp` is keyed by the account ID, so its back stack and
 screen state start fresh. ViewModel keys for the mailbox, search,
 conversations, the composer and mail settings contain the account ID, so no
-ViewModel serves two accounts.
+ViewModel serves two accounts. Each `MailApp` has its own
+`ViewModelStoreOwner` (`rememberViewModelStoreOwner`). A switch or sign-out
+clears it, so the ViewModels of a closed account stop and their mail leaves
+memory. A configuration change keeps them.
 
 ## Notifications
 
