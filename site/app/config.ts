@@ -84,7 +84,7 @@ export const site: SiteConfig = {
       },
     ],
     aside: [
-      "Velin is alpha software. It has no new-mail notifications yet. Do not use it as your main mail app yet. See the ",
+      "Velin is alpha software. Its new features are not yet checked against a live account. Do not use it as your main mail app yet. See the ",
       { text: "roadmap", href: "file:ROADMAP.md" },
       " for what works now.",
     ],

@@ -131,8 +131,8 @@ Velin sends requests to your Tuta account server, and to GitHub for the update c
 - **Is it a Tuta product?** No. Velin is an independent client. Tuta GmbH does not endorse it or support it.
 - **Do I need a Tuta account?** Yes. Velin signs in to your Tuta account and uses the same encryption.
 - **Does it need Google Play services?** No. Dynamic color and the Keystore come from Android itself.
-- **Can I send to addresses outside Tuta?** The code is in place, with or without a password, but it is not yet checked against a live account. The latest release cannot do it.
-- **Are there new-mail notifications?** The code is in place and needs no Google Play services, but it is not yet checked against a live account. The latest release has none: mail updates when you open the app or return to it.
+- **Can I send to addresses outside Tuta?** Yes, since 0.10.0-alpha.1, with or without a password. It is not yet checked against a live account.
+- **Are there new-mail notifications?** Yes, since 0.10.0-alpha.1, without Google Play services. When Android stops Velin in the background, new mail can take about 15 minutes to notify.
 - **Which devices does the APK run on?** 64-bit ARM phones and tablets, and x86_64 emulators. There is no 32-bit build.
 - **How do I verify a download?** Compare the APK with `SHA256SUMS` of the release, or run `apksigner verify --print-certs`.
 - **Where do I report a bug?** Open an issue on [GitHub](https://github.com/kacigaya/velin/issues). Do not paste real mail content or account details.
