@@ -30,7 +30,10 @@ persistent session. The login view then lists the saved credentials
    account stays open. Back returns to it. Submitting the password ends the
    open session, as upstream's logout does, and signs in the new account. If
    that fails, the sign-in screen shows the saved accounts, so the previous
-   account opens with one tap.
+   account opens with one tap. As `LoginViewModel.ts` `formLogin`, a sign-in
+   replaces every saved entry with the same user ID or the same login. Velin
+   deletes their older sessions on the server, best effort, after it saves
+   the new credentials. An entry of another user also loses its saved mail.
 5. **Sign out.** `signOut(account)` works for the open account and for any
    other saved account. For another account, the open session is not
    touched.

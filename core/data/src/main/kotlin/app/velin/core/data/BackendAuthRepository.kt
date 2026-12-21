@@ -142,16 +142,30 @@ internal class BackendAuthRepository(
             }
         }
     }
+    /**
+     * LoginViewModel.ts formLogin: no two saved entries share a user or a login. Older sessions of either are deleted
+     * on the server, best effort, after the new credentials are saved.
+     */
     private suspend fun activate(ticket: Long, c: SavedCredentials) {
         val loaded = loader.load(c)
         var keep = false
         try {
             mutex.withLock {
                 if (generation == ticket) {
+                    val replaced = (try { store.all() } catch (_: Exception) { emptyList() })
+                        .filter { (it.user == c.user || it.login == c.login) && it.token != c.token }
+                        .map { it to (if (it.user == c.user) null else pushIdentifier(it.user)) }
+                    replaced.forEach { (old, _) -> if (old.user != c.user) store.remove(old.user) }
                     store.save(c)
                     publishAccounts()
                     session = loaded; keep = true; pending = null; resuming = null
                     mutableState.value = AuthState.Active(account(c))
+                    if (replaced.isNotEmpty()) scope.launch {
+                        for ((old, identifier) in replaced) {
+                            try { service.revoke(old.token, identifier) } catch (_: Exception) {}
+                            if (old.user != c.user) forgetSavedMail(account(old).id)
+                        }
+                    }
                 }
             }
         } finally { if (!keep) loaded.close() }

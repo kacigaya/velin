@@ -17,6 +17,8 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE, sdk = [36])
 class BackendAuthRepositoryTest {
     private val token = "ZB-VPZfACMABhx-jUBZ91wyBWLlaJ6AIzg"
+    private val secondToken = "AB-VPZfACMABhx-jUBZ91wyBWLlaJ6AIzg"
+    private val thirdToken = "BB-VPZfACMABhx-jUBZ91wyBWLlaJ6AIzg"
     private class MemoryStore : CredentialStore {
         var saved = emptyList<SavedCredentials>()
         override fun all() = saved
@@ -38,6 +40,7 @@ class BackendAuthRepositoryTest {
         var beforeCreate: suspend () -> Unit = {}
         var beforeTotp: suspend () -> Unit = {}
         var beforeLoad: suspend () -> Unit = {}
+        var beforeRevoke: suspend () -> Unit = {}
         var loadError: Exception? = null
         var savedMail = false
         val forgotten = mutableListOf<AccountId>()
@@ -46,6 +49,7 @@ class BackendAuthRepositoryTest {
             requests += request
             if (request.url.endsWith("sessionservice")) beforeCreate()
             if (request.url.endsWith("secondfactorauthservice") && request.method == RequestMethod.POST) beforeTotp()
+            if (request.url.contains("/rest/sys/Session/")) beforeRevoke()
             if (offline) throw TransportException(TransportFailure.Network)
             if (failure != 0) BinaryResponse(failure, emptyMap(), null)
             else if (request.method == RequestMethod.POST && request.url.endsWith("secondfactorauthservice"))
@@ -217,6 +221,31 @@ class BackendAuthRepositoryTest {
             assertEquals(Outcome.Success(Unit), f.repo.removeSavedAccount(second))
             assertTrue(f.repo.state.value is AuthState.Credentials)
             assertTrue(f.repo.accounts.value.isEmpty())
+        } finally { f.close() }
+    }
+    @Test fun signInAgainReplacesOlderEntriesOfUserAndLogin() = runBlocking {
+        val f = Fixture()
+        try {
+            f.store.save(SavedCredentials("old@example.invalid", "user", secondToken, ByteArray(32)))
+            f.store.save(SavedCredentials("a@example.invalid", "moved", thirdToken, ByteArray(32)))
+            f.store.save(SavedCredentials("c@example.invalid", "kept", thirdToken, ByteArray(32)))
+            f.login()
+            assertEquals(listOf("kept" to thirdToken, "user" to token), f.store.all().map { it.user to it.token })
+            assertEquals(listOf(AccountId(ElementId("kept")), AccountId(ElementId("user"))), f.repo.accounts.value.map { it.id })
+            val revoked = f.requests.filter { it.method == RequestMethod.DELETE }
+            assertEquals(listOf(secondToken, thirdToken), revoked.map { it.headers["accessToken"] })
+            assertEquals(listOf(AccountId(ElementId("moved"))), f.forgotten)
+            assertTrue(f.repo.state.value is AuthState.Active)
+        } finally { f.close() }
+    }
+    @Test fun failedRevokeOfOlderSessionStillSignsIn() = runBlocking {
+        val f = Fixture()
+        try {
+            f.store.save(SavedCredentials("a@example.invalid", "user", secondToken, ByteArray(32)))
+            f.beforeRevoke = { throw TransportException(TransportFailure.Network) }
+            f.login()
+            assertEquals(listOf(token), f.store.all().map { it.token })
+            assertTrue(f.repo.state.value is AuthState.Active)
         } finally { f.close() }
     }
     @Test fun offlineResumeOpensSavedMailUntilSessionLoads() = runBlocking {
