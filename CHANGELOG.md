@@ -27,7 +27,7 @@ All 0.x versions are pre-releases. Entries follow the Git tags. See the
 
 - Choose a default, custom or no signature. Velin adds it to new mail, replies and forwards.
 - Edit the sender name of each address and choose the default sender.
-- Create and delete inbox rules. Velin moves matching new mail while it runs.
+- Create and delete inbox rules. Velin moves matching new mail while it is open.
 
 ### Accounts
 

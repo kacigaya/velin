@@ -37,7 +37,7 @@ Without cursors, the server sends no replay. Velin then runs a full sync when th
 4. The file keeps folders, labels, senders, loaded pages (200 mails per folder), opened mails with their raw HTML and list entry (100 mails, 4 Mi characters in total), cursors and the last sync time. Bodies are sanitized again on each restore. External content consent is never saved.
 5. Only the signed-in account writes. Sign-out and account removal delete the file.
 
-Limit: each write rewrites the whole file. This is fast enough at the limits above. Local search (M8) needs an indexed store. Replace this file with SQLCipher then.
+Limit: each write rewrites the whole file. This is fast enough at the limits above. M8 search keeps this file store and scans it without an index; see [M8-SEARCH-CONTACTS.md](M8-SEARCH-CONTACTS.md).
 
 ## Offline cold start
 
