@@ -15,7 +15,7 @@ import kotlinx.coroutines.MainScope
 
 /** Owns the single backend instance for the process. */
 class VelinApplication : Application(), AppGraph, PushHost {
-    private val backend: VelinBackend by lazy { VelinBackend(this, pushIdentifier = { push.identifier(it) }) }
+    private val backend: VelinBackend by lazy { VelinBackend(this, pushIdentifier = { push.identifier() }) }
     override val push: PushNotifications by lazy { PushNotifications(this, backend.push) }
     override val auth: AuthRepository get() = backend.auth
     override val mailbox: MailboxRepository get() = backend.mailbox

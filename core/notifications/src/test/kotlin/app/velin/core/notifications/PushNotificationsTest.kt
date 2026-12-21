@@ -110,8 +110,7 @@ class PushNotificationsTest {
         assertEquals(1, repository.registered.size)
         assertEquals(44, repository.registered[0].length)
         assertEquals(listOf("user1"), store.read().users)
-        assertEquals(repository.registered[0], push.identifier("user1"))
-        assertNull(push.identifier("other"))
+        assertEquals(repository.registered[0], push.identifier())
         assertTrue(jobs.scheduled)
         repository.removedAccounts.emit(account)
         advanceUntilIdle()
@@ -136,23 +135,26 @@ class PushNotificationsTest {
         repository.removedAccounts.emit(account)
         advanceUntilIdle()
         assertEquals(listOf("user2"), store.read().users)
-        assertEquals(repository.registered[0], push.identifier("user2"))
-        assertNull(push.identifier("user1"))
+        assertEquals(repository.registered[0], push.identifier())
     }
 
     @Test
     fun aSignOutDuringRegistrationIsNotStored() = runTest {
+        val push = push()
+        var sentWithSignOut: String? = null
         repository.beforeRegister = {
             repository.beforeRegister = {}
             delay(1)
+            sentWithSignOut = push.identifier()
             repository.accounts.value = emptyList()
             repository.removedAccounts.emit(account)
             delay(1)
         }
-        push().start()
+        push.start()
         repository.accounts.value = listOf(account)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), store.read().users)
+        assertEquals(repository.registered[0], sentWithSignOut)
         assertFalse(jobs.scheduled)
     }
 

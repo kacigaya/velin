@@ -131,8 +131,11 @@ class PushNotifications internal constructor(
     fun open(intent: Intent?) { MailNotifier.openedMail(intent)?.let { openState.value = it } }
     fun opened() { openState.value = null }
 
-    /** The identifier registered for [user], for the session delete on sign-out. Reads the encrypted store. */
-    fun identifier(user: String): String? = store.read().takeIf { user in it.users }?.identifier
+    /**
+     * This device's identifier, for the session delete on sign-out. Upstream always sends it, so a sign-out during
+     * registration still deletes the identifier on the server. Reads the encrypted store.
+     */
+    fun identifier(): String? = store.read().identifier
 
     /** PushJobService: connect if needed, check for missed mail once, then [finish]. */
     internal fun runJob(finish: () -> Unit) {

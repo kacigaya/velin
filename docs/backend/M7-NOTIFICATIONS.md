@@ -86,7 +86,9 @@ each mail. Velin logs in once for each batch.
    `notification` line, and in each job.
 8. **Sign-out.** The session delete sends `?pushIdentifier=` (as
    `LoginFacade.deleteSession`), so the server deletes the device's
-   identifier with the session. Velin then forgets the user locally and
+   identifier with the session. Velin sends the identifier whenever the device
+   has one, also while the user's registration is still running, as upstream.
+   Velin then forgets the user locally and
    removes its notifications. Removing a saved account does the same, as
    `LoginViewModel.deleteCredentials`, but the session delete is best effort:
    the account is removed locally also when the request fails.
