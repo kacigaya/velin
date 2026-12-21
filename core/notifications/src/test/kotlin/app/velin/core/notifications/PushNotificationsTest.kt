@@ -48,11 +48,12 @@ class PushNotificationsTest {
         val registered = mutableListOf<String>()
         val registeredAccounts = mutableListOf<AccountId>()
         var notices: (List<MailId>) -> Outcome<List<MailNotice>> = { Outcome.Success(emptyList()) }
+        val noticed = mutableListOf<List<MailId>>()
         val actions = mutableListOf<NoticeAction>()
         override suspend fun register(account: AccountId, identifier: String): Outcome<Unit> {
             registered += identifier; registeredAccounts += account; return Outcome.Success(Unit)
         }
-        override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails)
+        override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails).also { noticed.add(mails) }
         override suspend fun act(account: AccountId, mail: MailId, action: NoticeAction): Outcome<Unit> {
             actions += action; return Outcome.Success(Unit)
         }
@@ -154,6 +155,22 @@ class PushNotificationsTest {
         assertEquals("me@tuta.com", shown.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT).toString())
         assertEquals(3, shown.actions.size)
         assertEquals(NotificationCompat.VISIBILITY_PRIVATE, shown.visibility)
+    }
+
+    @Test
+    fun aDownloadChecksOnlyTheNewMails() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1"), lastCheckMillis = 1_000) }
+        MailNotifier(context).show("user1", "me@tuta.com", mail("old"), notice(mail("old")))
+        MailNotifier(context).show("user1", "me@tuta.com", mail("read"), notice(mail("read")))
+        server.missed = MissedResult.Found("""{"1702":[
+            {"1366":"me@tuta.com","1368":"user1","2319":[{"2317":"list","2318":"new"}]},
+            {"1366":"me@tuta.com","1368":"user1","2319":[{"2317":"list","2318":"read"}]}],"1722":"last"}""")
+        repository.notices = { ids -> Outcome.Success(ids.map { notice(it, unread = it.value.element.value != "read") }) }
+        push().runJob {}
+        advanceUntilIdle()
+        assertEquals(listOf(listOf(mail("new"), mail("read"))), repository.noticed)
+        assertEquals(setOf("mail:user1:list/old", "mail:user1:list/new", "summary:user1"),
+            manager.activeNotifications.map { it.tag }.toSet())
     }
 
     @Test

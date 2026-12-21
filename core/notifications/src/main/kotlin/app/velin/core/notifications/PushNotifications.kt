@@ -219,21 +219,24 @@ class PushNotifications internal constructor(
 
     /**
      * TutanotaNotificationsHandler.kt:246-339 and LocalNotificationsFacade.sendEmailNotifications. Without metadata the
-     * notification says only "New mail", as upstream. Velin skips mail that is already read or gone, and removes
-     * notifications of mail read since.
+     * notification says only "New mail", as upstream. Velin skips mail that is already read or gone. Only the new
+     * mails are checked here; [recheck] removes notifications of mail read since.
      */
     private suspend fun show(missed: MissedNotification) {
         val users = store.read().users
         for ((user, mails) in missed.mails.filter { it.user in users }.groupBy { it.user }) {
-            val shown = notifier.shown(user)
-            val ids = (mails.mapNotNull { it.mail } + shown).distinct()
+            val ids = mails.mapNotNull { it.mail }.distinct()
             when (val result = if (ids.isEmpty()) Outcome.Success(emptyList()) else repository.notices(AccountId(ElementId(user)), ids)) {
                 is Outcome.Success -> {
                     val notices = result.value.associateBy { it.id }
-                    shown.filter { notices[it]?.unread != true }.forEach { notifier.cancel(user, it) }
+                    val shown = notifier.shown(user)
                     mails.forEach { mail ->
-                        if (mail.mail == null) notifier.show(user, mail.address, null, null)
-                        else notices[mail.mail]?.takeIf { it.unread }?.let { notifier.show(user, mail.address, mail.mail, it) }
+                        val notice = mail.mail?.let { notices[it] }
+                        when {
+                            mail.mail == null -> notifier.show(user, mail.address, null, null)
+                            notice?.unread == true -> notifier.show(user, mail.address, mail.mail, notice)
+                            mail.mail in shown -> notifier.cancel(user, mail.mail)
+                        }
                     }
                 }
                 is Outcome.Failed -> mails.forEach { notifier.show(user, it.address, it.mail, null) }

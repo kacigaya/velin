@@ -139,8 +139,10 @@ arrives over one connection.
    action has 9 s.
 8. A mail read, moved, or deleted while the app is connected loses its
    notification: the event bus reports Mail updates and deletes, and Velin
-   checks the mail again. Each missed-notification download also checks the
-   mails that still have a notification.
+   checks the mail again. A missed-notification download checks only the new
+   mails, so it does not hold the session for every shown notification. While
+   the app is closed, or for an account that is not open, a notification of
+   mail read elsewhere stays until it is opened or dismissed.
 
 ## Background lifecycle
 
