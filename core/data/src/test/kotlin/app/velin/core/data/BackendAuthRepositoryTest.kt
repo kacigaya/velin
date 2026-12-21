@@ -274,6 +274,19 @@ class BackendAuthRepositoryTest {
             assertEquals(open, (f.repo.state.value as AuthState.Active).account.id)
         } finally { release.complete(Unit); f.close() }
     }
+    @Test fun offlineSwitchMovesAccountToLastUsed() = runBlocking {
+        val f = Fixture()
+        try {
+            f.login()
+            val first = (f.repo.state.value as AuthState.Active).account.id
+            val second = AccountId(ElementId("second"))
+            f.store.save(SavedCredentials("b@example.invalid", "second", secondToken, ByteArray(32)))
+            f.loadError = SdkException(SdkFailure.Network); f.savedMail = true
+            f.repo.resume(first)
+            assertEquals(first, (f.repo.state.value as AuthState.Active).account.id)
+            assertEquals(listOf(second, first), f.repo.accounts.value.map { it.id })
+        } finally { f.close() }
+    }
     @Test fun offlineResumeOpensSavedMailUntilSessionLoads() = runBlocking {
         val f = Fixture()
         try {

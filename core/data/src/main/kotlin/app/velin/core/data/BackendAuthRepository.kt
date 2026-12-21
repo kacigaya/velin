@@ -255,6 +255,7 @@ internal class BackendAuthRepository(
                 val c = saved
                 if (e is SdkException && e.failure == SdkFailure.InvalidAccessToken) mutableState.value = AuthState.Expired(account)
                 else if (c != null && authError(e) == AuthError.Offline && hasSavedMail(account)) {
+                    try { store.save(c); publishAccounts() } catch (_: Exception) {}
                     mutableState.value = AuthState.Active(account(c))
                     retryResume(ticket, c)
                 }
