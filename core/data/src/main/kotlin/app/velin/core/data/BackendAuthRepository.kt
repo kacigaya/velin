@@ -294,7 +294,7 @@ internal class BackendAuthRepository(
                     catch (_: Exception) { null }
                 store.remove(account.value.value)
                 publishAccounts()
-                val closing = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
+                val closing = isOpen(account)
                 if (closing) reset()
                 if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
                 revoke?.let { (token, identifier) -> scope.launch { try { service.revoke(token, identifier) } catch (_: Exception) {} } }
@@ -302,25 +302,30 @@ internal class BackendAuthRepository(
             } catch (_: Exception) { Outcome.Failed(Failure.Decryption) }
         }.also { if (it is Outcome.Success) forgetSavedMail(account) }
     }
+    private fun isOpen(account: AccountId) = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
     override suspend fun signOut(account: AccountId): Outcome<Unit> = withContext(Dispatchers.IO) {
         // Keep credentials on network failure so the user can retry server revocation.
-        mutex.withLock {
-            try {
+        val result: Outcome<Unit> = try {
+            val other = mutex.withLock { if (isOpen(account)) null else store.all().firstOrNull { it.user == account.value.value } }
+            if (other != null) service.revoke(other.token, pushIdentifier(other.user))
+            mutex.withLock {
                 val c = store.all().firstOrNull { it.user == account.value.value }
-                if (c != null) service.revoke(c.token, pushIdentifier(c.user))
+                if (c != null && c.token != other?.token) service.revoke(c.token, pushIdentifier(c.user))
                 store.remove(account.value.value)
                 publishAccounts()
-                val closing = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
+                val closing = isOpen(account)
                 if (closing) reset()
                 if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
                 Outcome.Success(Unit)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { Outcome.Failed(when (authError(e)) {
-                AuthError.Offline -> Failure.Offline
-                AuthError.InvalidSoftwareVersion -> Failure.InvalidSoftwareVersion
-                else -> Failure.Protocol(0)
-            }) }
-        }.also { if (it is Outcome.Success) forgetSavedMail(account) }
+            }
+        } catch (e: CancellationException) { throw e
+        } catch (e: Exception) { Outcome.Failed(when (authError(e)) {
+            AuthError.Offline -> Failure.Offline
+            AuthError.InvalidSoftwareVersion -> Failure.InvalidSoftwareVersion
+            else -> Failure.Protocol(0)
+        }) }
+        if (result is Outcome.Success) forgetSavedMail(account)
+        result
     }
 }
 internal fun authError(e: Exception, code: Boolean = false): AuthError = when (e) {

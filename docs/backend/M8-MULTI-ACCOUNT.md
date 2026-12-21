@@ -36,7 +36,8 @@ persistent session. The login view then lists the saved credentials
    the new credentials. An entry of another user also loses its saved mail.
 5. **Sign out.** `signOut(account)` works for the open account and for any
    other saved account. For another account, the open session is not
-   touched.
+   touched, and its reads go on while the server deletes the other session.
+   Offline, sign-out fails and keeps the credentials, so it can be retried.
 6. **Launch.** With several saved accounts, launch opens the most recently
    used one. With one account, the behavior is unchanged. An error keeps the
    sign-in screen.

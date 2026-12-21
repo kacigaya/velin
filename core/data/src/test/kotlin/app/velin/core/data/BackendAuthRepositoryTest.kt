@@ -208,17 +208,19 @@ class BackendAuthRepositoryTest {
             f.login()
             val first = (f.repo.state.value as AuthState.Active).account.id
             val second = AccountId(ElementId("second"))
-            f.store.save(SavedCredentials("b@example.invalid", "second", token, ByteArray(32)))
+            f.store.save(SavedCredentials("b@example.invalid", "second", secondToken, ByteArray(32)))
             f.repo.resume(second)
             assertEquals(second, (f.repo.state.value as AuthState.Active).account.id)
             assertEquals(2, f.loaded); assertEquals(1, f.closed)
             assertEquals(listOf(first, second), f.repo.accounts.value.map { it.id })
             assertEquals(Outcome.Success(Unit), f.repo.signOut(first))
+            assertEquals(token, f.requests.last { it.method == RequestMethod.DELETE }.headers["accessToken"])
             assertEquals(second, (f.repo.state.value as AuthState.Active).account.id)
             assertEquals(1, f.closed)
             assertEquals(listOf(first), f.forgotten)
             assertEquals(listOf(second), f.repo.accounts.value.map { it.id })
             assertEquals(Outcome.Success(Unit), f.repo.removeSavedAccount(second))
+            assertEquals(secondToken, f.requests.last { it.method == RequestMethod.DELETE }.headers["accessToken"])
             assertTrue(f.repo.state.value is AuthState.Credentials)
             assertTrue(f.repo.accounts.value.isEmpty())
         } finally { f.close() }
@@ -247,6 +249,30 @@ class BackendAuthRepositoryTest {
             assertEquals(listOf(token), f.store.all().map { it.token })
             assertTrue(f.repo.state.value is AuthState.Active)
         } finally { f.close() }
+    }
+    @Test fun closedAccountSignOutRevokesOutsideTheLock() = runBlocking {
+        val f = Fixture()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        try {
+            f.login()
+            val open = (f.repo.state.value as AuthState.Active).account.id
+            val closed = AccountId(ElementId("second"))
+            f.store.save(SavedCredentials("b@example.invalid", "second", secondToken, ByteArray(32)))
+            f.offline = true
+            assertEquals(Outcome.Failed(Failure.Offline), f.repo.signOut(closed))
+            assertEquals(2, f.store.all().size)
+            f.offline = false
+            f.beforeRevoke = { entered.complete(Unit); release.await() }
+            val signOut = async { f.repo.signOut(closed) }
+            entered.await()
+            assertEquals(Outcome.Failed(Failure.Offline), f.repo.read(open) { Outcome.Success(Unit) })
+            release.complete(Unit)
+            assertEquals(Outcome.Success(Unit), signOut.await())
+            assertEquals(secondToken, f.requests.last().headers["accessToken"])
+            assertEquals(listOf(open), f.repo.accounts.value.map { it.id })
+            assertEquals(open, (f.repo.state.value as AuthState.Active).account.id)
+        } finally { release.complete(Unit); f.close() }
     }
     @Test fun offlineResumeOpensSavedMailUntilSessionLoads() = runBlocking {
         val f = Fixture()
