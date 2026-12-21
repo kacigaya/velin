@@ -12,6 +12,13 @@
     <string name="folders_labels">Labels</string>
     <string name="settings">Settings</string>
 
+    <!-- Accounts -->
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_switch">Switch account</string>
+    <string name="accounts_current">Open now</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_sign_out">Sign out of %1$s</string>
+
     <!-- Mailbox -->
     <string name="mailbox_open_folders">Open folders</string>
     <string name="mailbox_compose">Compose</string>
