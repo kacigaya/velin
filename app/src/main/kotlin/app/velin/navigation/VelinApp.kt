@@ -165,7 +165,11 @@ fun VelinApp(
         val current = active ?: return@LaunchedEffect
         val saved = accounts ?: return@LaunchedEffect
         if (request.account == current.id.value.value) { switchedFor = null; return@LaunchedEffect }
-        if (switchedFor == request || saved.none { it.id.value.value == request.account }) { push?.opened(); return@LaunchedEffect }
+        if (switchedFor == request || saved.none { it.id.value.value == request.account }) {
+            switchedFor = null
+            push?.opened()
+            return@LaunchedEffect
+        }
         switchedFor = request
         appScope.launch { graph.auth.resume(AccountId(ElementId(request.account))) }
     }

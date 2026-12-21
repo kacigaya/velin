@@ -85,7 +85,8 @@ identifier, so mail for all accounts arrives over one connection.
 
 A notification tap carries the user ID. If that account is saved but not open,
 the app switches to it, then opens the conversation. A tap for an account that
-is no longer saved is dropped. One switch is tried per tap.
+is no longer saved is dropped. One switch is tried per tap. After a failed
+switch, the same notification can be tapped again to try again.
 
 ## Security properties
 
