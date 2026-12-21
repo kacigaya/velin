@@ -45,7 +45,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         var mailboxChanged = false
         fun clearChanges() { changedMails.clear(); changedFolders.clear(); changedConversations.clear(); mailboxChanged = false }
         val contacts = mutableListOf<Address>()
-        // Contacts load once per session and again after a contact event. A failed load retries after CONTACT_RETRY.
+        // Contacts load on the first suggestion of a session and after a contact event. A failed load retries after CONTACT_RETRY.
         var contactsChanged = true
         var contactsFailedAt: Instant? = null
         // Moves on each save, so open searches run again on changed mail.
@@ -413,6 +413,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
      */
     suspend fun apply(account: AccountId, batch: SyncEvent.Batch): Outcome<Unit> = io(account) {
         val state = this.account(account)
+        var contactEvent = false
         for (change in batch.changes) {
             if (change.application != "tutanota") continue
             when (change.type) {
@@ -429,7 +430,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     else if (FolderId(set) in state.pages) state.changedFolders += FolderId(set)
                 }
                 MAIL_SET_TYPE, MAIL_BOX_TYPE -> state.mailboxChanged = true
-                CONTACT_TYPE -> state.contactsChanged = true
+                CONTACT_TYPE -> { state.contactsChanged = true; contactEvent = true }
             }
         }
         val result = applyChanges(account, state)
@@ -438,8 +439,8 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             fail(state, result.failure)
             return@io result
         }
-        // Contacts only feed suggestions. A failed load keeps the flag for the next batch and must not hold the cursor.
-        if (state.contactsChanged) refreshContacts(account, state)
+        // Contacts only feed suggestions. A failed load keeps the flag for the next suggestion and must not hold the cursor.
+        if (contactEvent && contactsDue(state)) refreshContacts(account, state)
         val previous = state.cursors[batch.group]
         val previousSync = state.syncedAt
         if (previous == null && state.cursors.size < MAX_CURSORS || previous != null && newerId(batch.id, previous)) {
@@ -812,9 +813,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         if (searchTerms(query).isEmpty()) { emit(emptyList()); return@flow }
         val sources = io(account) {
             val state = this@BackendReadRepository.account(account)
-            val failed = state.contactsFailedAt
-            if (state.contactsChanged && (failed == null || failed < now().minus(CONTACT_RETRY)) &&
-                refreshContacts(account, state)) save(account)
+            if (contactsDue(state) && refreshContacts(account, state)) save(account)
             val seen = state.summaries.values.flatMap { it.heading } +
                 state.messages.values.flatMap { listOf(it.from) + it.to + it.cc + it.bcc + it.replyTo }
             Outcome.Success(Triple(state.contacts.toList(), seen,
@@ -824,6 +823,8 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             ?: Triple(emptyList<Address>(), emptyList<Address>(), emptySet<String>())
         emit(withContext(Dispatchers.Default) { recipientSuggestions(contacts, seen, own, query) })
     }
+    private fun contactsDue(state: AccountCache): Boolean =
+        state.contactsChanged && state.contactsFailedAt.let { it == null || it < now().minus(CONTACT_RETRY) }
     /** Read only. Upstream ContactModel keeps contacts in its entity cache; Velin keeps their addresses in the offline store. */
     private suspend fun refreshContacts(account: AccountId, state: AccountCache): Boolean {
         val result = source.contacts(account) as? Outcome.Success ?: run { state.contactsFailedAt = now(); return false }

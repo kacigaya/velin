@@ -90,8 +90,9 @@ are kept. `OfflineState.contacts` saves them in the encrypted offline file. File
 
 1. The first suggestion of a session loads the contacts. A failed load uses the saved contacts and retries after one
    minute. A load cancelled by the next keystroke is not a failure: the next suggestion loads again.
-2. A `Contact` entity event (tutanota type 64) marks the contacts changed. The batch then loads them again. A failed load
-   does not hold the batch cursor; the next batch or the next suggestion retries.
+2. A `Contact` entity event (tutanota type 64) marks the contacts changed. The batch then loads them again. A batch
+   without a contact event never loads contacts. A failed load does not hold the batch cursor; the next suggestion or
+   contact event retries after one minute.
 3. Sign-out and account removal delete the offline file with the contacts.
 
 ### Matching
@@ -115,8 +116,9 @@ The mailbox top bar has a search button. Search opens as a list pane (`SearchRou
 ## Checks
 
 - `SearchAndContactsTest`: term normalization, field and body matching, offline search after a restart, coverage, older
-  mail paging, cancellation, suggestion ranking, contact save and refresh on entity events, and a failed contact load
-  that keeps the cursor.
+  mail paging, cancellation, suggestion ranking, contact save and refresh on entity events, a failed contact load
+  that keeps the cursor, a cancelled contact load, batches without contact events, a folder past 200 mails, and a failed
+  first folder load.
 - `OfflineStoreTest`: contacts round trip, and old files load without contacts.
 - `SearchViewModelTest`: debounce, blank queries, failure, open, coverage and older mail.
 - `SearchScreenshotTest`: results, start, no match with loading, and a narrow phone.

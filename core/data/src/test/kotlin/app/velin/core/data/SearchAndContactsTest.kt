@@ -261,4 +261,19 @@ class SearchAndContactsTest {
             assertEquals(mapOf("group" to "batch1"), repo.cursors(account))
         }
     }
+
+    @Test fun onlyContactEventsLoadContactsInBatches() {
+        val source = Source(mapOf(inbox.id to listOf(MailPage(emptyList(), null))))
+        withRepository(source) { repo ->
+            assertTrue(repo.apply(account, SyncEvent.Batch("group", "batch1", emptyList())) is Outcome.Success)
+            assertEquals(0, source.contactCalls)
+            source.offline = true
+            val change = EntityChange("tutanota", 64, "contacts", "contact", EntityOperation.Create)
+            repo.apply(account, SyncEvent.Batch("group", "batch2", listOf(change)))
+            assertEquals(1, source.contactCalls)
+            repo.apply(account, SyncEvent.Batch("group", "batch3", emptyList()))
+            repo.apply(account, SyncEvent.Batch("group", "batch4", listOf(change)))
+            assertEquals(1, source.contactCalls)
+        }
+    }
 }
