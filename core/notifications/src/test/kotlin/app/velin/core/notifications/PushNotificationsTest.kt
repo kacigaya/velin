@@ -10,6 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import app.velin.core.domain.*
 import java.io.File
 import java.nio.file.Files
+import java.security.ProviderException
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,7 +75,8 @@ class PushNotificationsTest {
     private val repository = Repository()
     private val server = Server()
     private val jobs = Jobs()
-    private val store = PushStore(file) { key }
+    private var keyFails = false
+    private val store = PushStore(file) { if (keyFails) throw ProviderException() else key }
 
     @Before fun setUp() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -175,6 +177,23 @@ class PushNotificationsTest {
         repository.changedMails.emit(account to mail("m"))
         advanceUntilIdle()
         assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aFailedStoreWriteSkipsOneDownloadOnly() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1"), lastProcessed = "old", lastCheckMillis = 1_000) }
+        server.missed = MissedResult.Found("""{"1702":[],"1722":"last"}""")
+        val push = push()
+        keyFails = true
+        push.runJob {}
+        advanceUntilIdle()
+        keyFails = false
+        var finished = false
+        push.runJob { finished = true }
+        advanceUntilIdle()
+        assertTrue(finished)
+        assertEquals(listOf("old", "old"), server.lastProcessed)
+        assertEquals("last", store.read().lastProcessed)
     }
 
     @Test

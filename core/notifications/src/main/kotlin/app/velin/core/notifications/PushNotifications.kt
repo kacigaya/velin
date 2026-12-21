@@ -41,7 +41,8 @@ class PushNotifications internal constructor(
     constructor(context: Context, repository: PushRepository) : this(
         context.applicationContext, repository,
         PushStore(File(context.applicationContext.noBackupFilesDir, "push.v1"), PushKey::get),
-        OkHttpPushServer(), MailNotifier(context.applicationContext), CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        OkHttpPushServer(), MailNotifier(context.applicationContext),
+        CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }),
         PushJobs(context.applicationContext),
         { context.applicationContext.getSystemService(ConnectivityManager::class.java).activeNetwork != null },
     )
@@ -104,13 +105,13 @@ class PushNotifications internal constructor(
             if (!started) {
                 started = true
                 notifier.createChannel()
-                scope.launch { repository.accounts.collect { accounts = it; register() } }
-                scope.launch { repository.removedAccounts.collect { forget(it.value.value) } }
-                scope.launch { repository.changedMails.collect { (account, mail) -> recheck(account, mail) } }
-                scope.launch { while (true) { downloads.receive(); download(); checks.tryEmit(Unit) } }
+                scope.launch { repository.accounts.collect { accounts = it; survive { register() } } }
+                scope.launch { repository.removedAccounts.collect { survive { forget(it.value.value) } } }
+                scope.launch { repository.changedMails.collect { (account, mail) -> survive { recheck(account, mail) } } }
+                scope.launch { while (true) { downloads.receive(); survive { download() }; checks.tryEmit(Unit) } }
                 scope.launch {
                     enabledState.collect { enabled ->
-                        if (enabled) { jobs.schedule(); register() } else { jobs.cancel(); sse.disconnect() }
+                        survive { if (enabled) { jobs.schedule(); register() } else { jobs.cancel(); sse.disconnect() } }
                     }
                 }
                 watchNetwork()
@@ -252,6 +253,10 @@ class PushNotifications internal constructor(
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { sse.networkAvailable() }
         })
+    }
+
+    private suspend fun survive(block: suspend () -> Unit) {
+        try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
 
     private fun newIdentifier(): String = Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
