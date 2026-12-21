@@ -88,4 +88,23 @@ class AccountSwitchTest {
         compose.onNodeWithContentDescription("Open folders").assertIsDisplayed()
         compose.runOnIdle { assertEquals(emptyList<AccountId>(), resumed) }
     }
+
+    @Test
+    fun addingAnAccountKeepsTheOpenScreen() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { KitTheme(VelinBrand, ThemeMode.Light, dynamicColor = false) { VelinApp(graph) } }
+        advance(500)
+        compose.onNodeWithContentDescription("Open folders").performClick()
+        advance()
+        compose.onNodeWithText("Settings").performClick()
+        advance()
+        compose.onNodeWithText("Switch, add, or sign out of accounts").performClick()
+        advance()
+        compose.onNodeWithText("Add account").performClick()
+        advance()
+        compose.onNodeWithText("Switch, add, or sign out of accounts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        advance()
+        compose.onNodeWithText("Switch, add, or sign out of accounts").assertIsDisplayed()
+    }
 }

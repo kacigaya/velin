@@ -1,5 +1,7 @@
 package app.velin.navigation
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.res.painterResource
 import android.content.ActivityNotFoundException
@@ -49,6 +51,9 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -174,22 +179,25 @@ fun VelinApp(
             is TapSwitch.Step.Open -> appScope.launch { graph.auth.resume(step.account) }
         }
     }
-    val state = authState
-    when {
-        state == null -> Unit // First emission is immediate; nothing to draw before it.
-        state is AuthState.Active && !addingAccount -> key(state.account.id) {
+    val focus = LocalFocusManager.current
+    // First emission is immediate; nothing to draw before it.
+    val state = authState ?: return
+    Box(Modifier.fillMaxSize(), propagateMinConstraints = true) {
+        if (state is AuthState.Active) key(state.account.id) {
             if (mailbox != null && mail != null) {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
-                    MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
-                        accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true },
-                        onComposingChange = { composing = it })
+                    Box(if (addingAccount) Modifier.inert() else Modifier, propagateMinConstraints = true) {
+                        MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
+                            accounts.orEmpty(), appScope, undoSends, onAddAccount = { focus.clearFocus(); addingAccount = true },
+                            onComposingChange = { composing = it })
+                    }
                 }
             } else {
                 SignedInWithoutMail(state.account, graph.auth)
             }
         }
         // One call site for both, so an add-account sign-in keeps its typed address when the open account closes.
-        else -> {
+        if (state !is AuthState.Active || addingAccount) {
             val viewModel = viewModel { SignInViewModel(graph.auth) }
             val uiState by viewModel.state.collectAsStateWithLifecycle()
             SignInScreen(uiState, viewModel::onEvent, onCancel = if (state is AuthState.Active) {
@@ -200,6 +208,8 @@ fun VelinApp(
         }
     }
 }
+
+private fun Modifier.inert() = clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

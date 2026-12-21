@@ -27,7 +27,9 @@ persistent session. The login view then lists the saved credentials
    password is asked. A failed switch shows the sign-in screen with the saved
    accounts, as before.
 4. **Add.** The account sheet opens the sign-in screen while the current
-   account stays open. Back returns to it. Submitting the password ends the
+   account stays open. The sign-in screen is drawn over the open account,
+   which keeps its screen and back stack and is hidden from accessibility
+   services and keyboard focus. Back returns to the same screen. Submitting the password ends the
    open session, as upstream's logout does, and signs in the new account. If
    that fails, the sign-in screen shows the saved accounts, so the previous
    account opens with one tap. As `LoginViewModel.ts` `formLogin`, a sign-in
@@ -136,7 +138,7 @@ Offline unit tests cover:
   error.
 - `SignInFlowTest.addingAnAccountCanBeCancelled`.
 - `AccountSwitchTest`: switch from the drawer, sign-out of another account,
-  and back from add-account.
+  and back from add-account to the same screen.
 - `TapSwitchTest`: a notification tap switches once, drops a removed account,
   tries again after a failed switch, and waits while the composer is open.
 
