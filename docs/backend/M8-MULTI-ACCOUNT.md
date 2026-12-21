@@ -40,7 +40,9 @@ persistent session. The login view then lists the saved credentials
    Offline, sign-out fails and keeps the credentials, so it can be retried.
 6. **Launch.** With several saved accounts, launch opens the most recently
    used one. With one account, the behavior is unchanged. An error keeps the
-   sign-in screen.
+   sign-in screen. This happens once per process
+   (`AuthRepository.claimLaunchResume`), so the sign-in screen after a
+   sign-out never opens another account without a tap.
 
 `AuthState` is unchanged. The credential file format is unchanged, so no
 migration runs and no saved session can be lost.

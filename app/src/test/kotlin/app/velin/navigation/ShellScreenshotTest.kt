@@ -185,6 +185,7 @@ internal object FakeGraph : AppGraph {
         override suspend fun resume(account: AccountId) = Unit
         override suspend fun removeSavedAccount(account: AccountId): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun signOut(account: AccountId): Outcome<Unit> = Outcome.Success(Unit)
+        override fun claimLaunchResume() = false
     }
     override val mailbox: MailboxRepository = object : MailboxRepository {
         override fun folders(account: AccountId): Flow<List<Folder>> = flowOf(folders)

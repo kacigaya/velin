@@ -41,6 +41,8 @@ internal class BackendAuthRepository(
     private var resuming: AccountId? = null
     private var polling: Job? = null
     private var session: AutoCloseable? = null
+    private val launchResume = java.util.concurrent.atomic.AtomicBoolean(true)
+    override fun claimLaunchResume() = launchResume.getAndSet(false)
 
     override suspend fun <T> read(account: AccountId, operation: suspend (SdkMailReader) -> Outcome<T>): Outcome<T> = mutex.withLock {
         val active = mutableState.value as? AuthState.Active

@@ -13,6 +13,7 @@ interface AuthRepository {
     suspend fun resume(account: AccountId)
     suspend fun removeSavedAccount(account: AccountId): Outcome<Unit>
     suspend fun signOut(account: AccountId): Outcome<Unit>
+    fun claimLaunchResume(): Boolean
 }
 interface MailboxRepository {
     fun folders(account: AccountId): Flow<List<Folder>>
