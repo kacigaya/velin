@@ -143,6 +143,23 @@ class SearchAndContactsTest {
         assertEquals(SearchCoverage(201, Instant.ofEpochSecond(1), 0), coverage)
     }
 
+    @Test fun fullyLoadedFolderPastSavedLimitIsComplete() {
+        val pages = listOf(MailPage((1..150L).map { summary("a$it", "S", 1000 + it) }, PageCursor(ElementId("1"))),
+            MailPage((1..100L).map { summary("b$it", "S", it) }, null))
+        val source = Source(mapOf(inbox.id to pages))
+        withRepository(source) { repo ->
+            repo.sync(account)
+            repo.loadOlderMail(account)
+            repo.loadOlderMail(account)
+            val coverage = repo.searchCoverage(account).first()
+            assertTrue(coverage.toString(), coverage.complete)
+            assertEquals(250, coverage.mails)
+            val calls = source.requested.size
+            assertTrue(repo.loadOlderMail(account) is Outcome.Success)
+            assertEquals(calls, source.requested.size)
+        }
+    }
+
     @Test fun loadOlderMailReportsOffline() {
         val source = Source(mapOf(inbox.id to listOf(MailPage(emptyList(), null))))
         withRepository(source) { repo ->

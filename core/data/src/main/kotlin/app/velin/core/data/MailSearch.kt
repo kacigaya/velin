@@ -51,8 +51,8 @@ internal suspend fun searchMails(documents: List<SearchDocument>, terms: List<St
 }
 
 /**
- * A folder is complete when its saved page has no next page. A page cut to [savedPageLimit] mails lost its cursor,
- * so it counts as incomplete back to its oldest mail.
+ * A folder is complete when its saved page has no next page. A page restored at exactly [savedPageLimit] mails may have
+ * lost its cursor when it was cut, so it counts as incomplete back to its oldest mail.
  */
 internal fun searchCoverage(folders: List<Folder>, pages: Map<FolderId, MailPage>, mails: Int, savedPageLimit: Int): SearchCoverage {
     var since: Instant? = null
@@ -60,7 +60,7 @@ internal fun searchCoverage(folders: List<Folder>, pages: Map<FolderId, MailPage
     for (folder in folders) {
         val page = pages[folder.id]
         if (page == null) { missing++; continue }
-        if (page.next == null && page.mails.size < savedPageLimit) continue
+        if (page.next == null && page.mails.size != savedPageLimit) continue
         val oldest = page.mails.minOfOrNull { it.receivedAt }
         if (oldest == null) missing++ else if (since == null || oldest > since) since = oldest
     }

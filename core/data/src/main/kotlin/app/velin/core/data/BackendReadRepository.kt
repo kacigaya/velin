@@ -775,7 +775,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         val state = this.account(account)
         for (folder in state.mailbox.value.folders) {
             val current = state.pages[folder.id]?.value
-            if (current != null && current.next == null && current.mails.size < MAX_SAVED_PAGE) continue
+            if (current != null && current.next == null && current.mails.size != MAX_SAVED_PAGE) continue
             var cursor = current?.next
             for (attempt in 1..MAX_OLDER_PAGES) {
                 val page = when (val result = source.page(account, folder.id, cursor)) {

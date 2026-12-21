@@ -46,8 +46,9 @@ The offline file stays encrypted with AES-256-GCM, as [M4-SYNC.md](M4-SYNC.md) d
 ### Coverage and older mail
 
 A folder is complete when its saved page has no next page. The offline store cuts each page to 200 mails and drops its
-cursor, so a page of 200 mails counts as incomplete back to its oldest mail. `completeSince` is the latest of these
-dates over all incomplete folders.
+cursor, so a page of exactly 200 mails without a next page counts as incomplete back to its oldest mail. A page with
+more mails was loaded in this session and keeps its own cursor. `completeSince` is the latest of these dates over all
+incomplete folders.
 
 "Load older mail" (`BackendReadRepository.loadOlderMail`) loads, for each incomplete folder, pages until one adds a mail,
 at most 10 pages. A folder without a saved page starts from its first page. A cut page also starts from its first page,
