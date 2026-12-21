@@ -93,11 +93,17 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun doesNotResumeWithSeveralAccountsOrAnError() = runTest {
+    fun resumesTheLastUsedOfSeveralAccounts() = runTest {
         val a = Account(AccountId(ElementId("u1")), Address("a@tuta.com"))
         val b = Account(AccountId(ElementId("u2")), Address("b@tuta.com"))
         auth.state.value = AuthState.Credentials(listOf(a, b))
         SignInViewModel(auth)
+        assertEquals(listOf("resume:u2"), auth.calls)
+    }
+
+    @Test
+    fun doesNotResumeOverAnError() = runTest {
+        val a = Account(AccountId(ElementId("u1")), Address("a@tuta.com"))
         auth.state.value = AuthState.Credentials(listOf(a), error = AuthError.Offline)
         SignInViewModel(auth)
         assertTrue(auth.calls.isEmpty())
