@@ -22,6 +22,10 @@
     <string name="settings_accessibility">Contrast and accessibility</string>
     <string name="settings_in_android">Android settings</string>
     <string name="settings_privacy">Privacy</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_new_mail">New mail</string>
+    <string name="settings_notifications_summary">Notify while Velin is in the background</string>
+    <string name="settings_notifications_blocked">Turned off in Android settings</string>
     <string name="settings_remote_images">Remote images</string>
     <string name="settings_remote_images_summary">Blocked. You choose in each message.</string>
     <string name="settings_updates">Updates</string>
@@ -81,4 +85,7 @@
     <string name="settings_sign_out_title">Sign out?</string>
     <string name="settings_sign_out_body">You will need to sign in again to use this account.</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_accounts_summary">Switch, add, or sign out of accounts</string>
+    <string name="accounts_sign_out_body">You will need to sign in again to use %1$s. Its saved mail and notifications on this device are removed.</string>
 </resources>

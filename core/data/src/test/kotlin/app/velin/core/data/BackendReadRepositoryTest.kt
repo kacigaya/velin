@@ -40,7 +40,10 @@ class BackendReadRepositoryTest {
         var currentFolder = folder
         val label = Label(LabelId(entity("label")), "Work", null)
         var sendCalls = 0
-        override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> { sendCalls++; return actionResult() }
+        override suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> {
+            sendCalls++
+            return if (actionFailure) Outcome.Failed(Failure.Offline) else Outcome.Success(SendReceipt(id.value))
+        }
         var responded: RespondedMail? = null
         val marked = mutableListOf<MailId>()
         override suspend fun markResponded(account: AccountId, sent: MailId): Outcome<RespondedMail?> {
@@ -114,7 +117,7 @@ class BackendReadRepositoryTest {
             assertEquals(Outcome.Failed(Failure.Offline), repo.sendDraft(account, id))
             assertEquals(initial, pages.last())
             source.actionFailure = false
-            assertEquals(Outcome.Success(Unit), repo.sendDraft(account, id))
+            assertEquals(Outcome.Success(SendReceipt(id.value)), repo.sendDraft(account, id))
             withTimeout(5000) { while (pages.last().mails.isNotEmpty()) yield() }
             assertEquals(2, source.sendCalls)
             collector.cancelAndJoin()
@@ -384,6 +387,23 @@ class BackendReadRepositoryTest {
             assertTrue(restarted.saveDraft(account, loaded.value.copy(rejectedRecipients = emptySet())) is Outcome.Success)
             assertTrue(restarted.sendDraft(account, rejected.id!!) is Outcome.Success)
             assertEquals(1, source.sendCalls)
+        } finally { cache.deleteRecursively() }
+    }
+
+    @Test fun draftKeySurvivesRepositoryRestartUntilTheDraftIsSent() = runBlocking {
+        val store = MemoryOfflineStore()
+        val source = Source()
+        val cache = Files.createTempDirectory("draft-key").toFile()
+        try {
+            val repo = BackendReadRepository(source, cache, store) { clock }
+            repo.open(account)
+            val draft = source.draft.copy(localKey = "composer")
+            assertTrue(repo.saveDraft(account, draft) is Outcome.Success)
+            val restarted = BackendReadRepository(source, cache, store) { clock }
+            restarted.open(account)
+            assertEquals(draft.id!!.value, restarted.draftForKey(account, "composer"))
+            assertTrue(restarted.sendDraft(account, draft.id!!) is Outcome.Success)
+            assertEquals(null, restarted.draftForKey(account, "composer"))
         } finally { cache.deleteRecursively() }
     }
 

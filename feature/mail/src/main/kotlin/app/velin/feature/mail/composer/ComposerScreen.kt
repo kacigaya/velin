@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -97,6 +98,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.velin.core.designsystem.component.SenderAvatar
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Failure
 import app.velin.core.domain.NewAttachment
@@ -155,6 +158,8 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
     is Failure.SendBlocked -> when (failure.reason) {
         SendBlockReason.KeyMismatch -> R.string.composer_error_key_changed
         SendBlockReason.RecipientNotFound -> R.string.composer_error_not_found
+        SendBlockReason.PasswordMissing -> R.string.composer_error_password_missing
+        SendBlockReason.SharedMailbox -> R.string.composer_error_shared_mailbox
     }
     is Failure.RecipientResolution -> when (failure.reason) {
         RecipientResolutionReason.RateLimited -> R.string.composer_error_rate_limited
@@ -163,8 +168,6 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
         RecipientResolutionReason.InvalidAddress, RecipientResolutionReason.InvalidKeyData -> R.string.composer_error_lookup
     }
     is Failure.Unsupported -> when (failure.reason) {
-        UnsupportedReason.ExternalRecipient -> R.string.composer_error_external
-        UnsupportedReason.NonConfidentialSend -> R.string.composer_error_not_confidential
         UnsupportedReason.Attachments -> R.string.composer_error_attachments
         else -> null
     }
@@ -174,6 +177,8 @@ fun composerFailureMessage(failure: Failure): Int? = when (failure) {
 data class ComposerUiState(
     val senders: ImmutableList<String> = persistentListOf(),
     val sender: String = "",
+    /** Sender name of each address in [senders]; blank when it has none. */
+    val senderNames: Map<String, String> = emptyMap(),
     val to: ImmutableList<ComposerRecipientUi> = persistentListOf(),
     val cc: ImmutableList<ComposerRecipientUi> = persistentListOf(),
     val bcc: ImmutableList<ComposerRecipientUi> = persistentListOf(),
@@ -186,12 +191,30 @@ data class ComposerUiState(
     val uploading: Boolean = false,
     val canSend: Boolean = false,
     val recipientKey: RecipientKeyUi? = null,
+    /** The open send-later dialog. */
+    val schedule: ScheduleUi? = null,
+    /** A password for external mail is weak: send only after the user confirms. */
+    val confirmWeakPasswords: Boolean = false,
 )
+
+enum class ScheduleError { TooSoon, TooLate }
+
+/** [initialMillis] is the suggested send time. [error] explains why the picked time was refused. */
+@Immutable
+data class ScheduleUi(val initialMillis: Long, val error: ScheduleError? = null)
 
 sealed interface ComposerEvent {
     data object Close : ComposerEvent
     data object Send : ComposerEvent
+    /** Opens the send-later dialog. */
     data object SendLater : ComposerEvent
+    data class ScheduleSend(val at: java.time.Instant) : ComposerEvent
+    data object CancelSchedule : ComposerEvent
+    /** Send although a password is weak. */
+    data object ConfirmWeakPasswords : ComposerEvent
+    data object CancelWeakPasswords : ComposerEvent
+    /** The app went to the background: save now, the process may be stopped. */
+    data object Background : ComposerEvent
     data object Attach : ComposerEvent
     data object DiscardDraft : ComposerEvent
     data class SelectSender(val address: String) : ComposerEvent
@@ -317,6 +340,25 @@ fun ComposerScreen(
         }
     }
     state.recipientKey?.let { RecipientKeySheet(it, onEvent) }
+    state.schedule?.let { ScheduleSendDialog(it, onEvent) }
+    if (state.confirmWeakPasswords) WeakPasswordDialog(onEvent)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onEvent(ComposerEvent.Background) }
+}
+
+@Composable
+private fun WeakPasswordDialog(onEvent: (ComposerEvent) -> Unit) {
+    val cancel = { onEvent(ComposerEvent.CancelWeakPasswords) }
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(stringResource(R.string.composer_weak_password_title)) },
+        text = { Text(stringResource(R.string.composer_weak_password_message)) },
+        confirmButton = {
+            TextButton(onClick = { onEvent(ComposerEvent.ConfirmWeakPasswords) }) {
+                Text(stringResource(R.string.composer_weak_password_send))
+            }
+        },
+        dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -374,6 +416,9 @@ private fun SendSplitButton(state: ComposerUiState, onEvent: (ComposerEvent) -> 
     )
 }
 
+private fun ComposerUiState.senderLabel(address: String): String =
+    senderNames[address]?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
+
 @Composable
 private fun SenderRow(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -387,12 +432,12 @@ private fun SenderRow(state: ComposerUiState, onEvent: (ComposerEvent) -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FieldLabel(stringResource(R.string.composer_from))
-        Text(state.sender, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(state.senderLabel(state.sender), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (canChoose) {
             Icon(painterResource(VelinIcons.ExpandMore), contentDescription = null)
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 state.senders.forEach { address ->
-                    DropdownMenuItem(text = { Text(address) }, onClick = { open = false; onEvent(ComposerEvent.SelectSender(address)) })
+                    DropdownMenuItem(text = { Text(state.senderLabel(address)) }, onClick = { open = false; onEvent(ComposerEvent.SelectSender(address)) })
                 }
             }
         }

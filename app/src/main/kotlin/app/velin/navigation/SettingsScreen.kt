@@ -60,6 +60,8 @@ import app.velin.R
 import app.velin.core.designsystem.component.SenderAvatar
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.domain.Account
+import app.velin.feature.mail.R as MailR
+import app.velin.feature.mail.settings.MailSettingsPage
 import app.velin.settings.Appearance
 import app.velin.settings.UpdateStore
 import app.kit.theme.ThemeMode
@@ -78,6 +80,11 @@ internal fun SettingsScreen(
     onAccessibilitySettings: () -> Unit,
     onSignOut: () -> Unit,
     updates: UpdateStore? = null,
+    notifications: Boolean? = null,
+    notificationsBlocked: Boolean = false,
+    onNotificationsChange: (Boolean) -> Unit = {},
+    onMailSettings: ((MailSettingsPage) -> Unit)? = null,
+    onAccounts: (() -> Unit)? = null,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -129,6 +136,17 @@ internal fun SettingsScreen(
                         }
                     }
                 }
+                if (onAccounts != null) item {
+                    SettingsGroup {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_accounts),
+                            summary = stringResource(R.string.settings_accounts_summary),
+                            icon = painterResource(VelinIcons.Contacts),
+                            trailing = { ForwardIcon() },
+                            onClick = onAccounts,
+                        )
+                    }
+                }
                 item {
                     val count = if (dynamicColorAvailable) 4 else 3
                     SettingsGroup(title = stringResource(R.string.settings_appearance)) {
@@ -171,12 +189,26 @@ internal fun SettingsScreen(
                         )
                     }
                 }
+                if (onMailSettings != null) item { MailGroup(onMailSettings) }
                 item {
                     SettingsGroup(title = stringResource(R.string.settings_privacy)) {
                         SettingsRow(
                             title = stringResource(R.string.settings_remote_images),
                             summary = stringResource(R.string.settings_remote_images_summary),
                             icon = painterResource(VelinIcons.Image),
+                        )
+                    }
+                }
+                if (notifications != null) item {
+                    SettingsGroup(title = stringResource(R.string.settings_notifications)) {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_notifications_new_mail),
+                            summary = stringResource(
+                                if (notificationsBlocked) R.string.settings_notifications_blocked else R.string.settings_notifications_summary,
+                            ),
+                            icon = painterResource(VelinIcons.Notifications),
+                            checked = notifications,
+                            onCheckedChange = onNotificationsChange,
                         )
                     }
                 }
@@ -222,6 +254,29 @@ internal fun SettingsScreen(
                 TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.settings_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun MailGroup(onOpen: (MailSettingsPage) -> Unit) {
+    val rows = listOf(
+        Triple(MailSettingsPage.Signature, MailR.string.signature_title, R.string.settings_mail_signature_summary),
+        Triple(MailSettingsPage.Senders, MailR.string.senders_title, R.string.settings_mail_senders_summary),
+        Triple(MailSettingsPage.InboxRules, MailR.string.rules_title, MailR.string.rules_summary),
+    )
+    val icons = listOf(VelinIcons.Edit, VelinIcons.Mail, VelinIcons.Inbox)
+    SettingsGroup(title = stringResource(R.string.settings_mail)) {
+        rows.forEachIndexed { index, (page, title, summary) ->
+            SettingsRow(
+                title = stringResource(title),
+                summary = stringResource(summary),
+                icon = painterResource(icons[index]),
+                index = index,
+                count = rows.size,
+                trailing = { ForwardIcon() },
+                onClick = { onOpen(page) },
+            )
+        }
     }
 }
 

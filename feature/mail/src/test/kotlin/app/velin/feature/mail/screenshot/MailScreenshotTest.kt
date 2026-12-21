@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import app.velin.feature.mail.composer.ComposerRecipientUi
 import app.velin.feature.mail.composer.ComposerScreen
 import app.velin.feature.mail.composer.ComposerUiState
+import app.velin.feature.mail.composer.ScheduleSendDialog
+import app.velin.feature.mail.composer.ScheduleUi
 import app.velin.feature.mail.mailbox.FolderPane
 import app.velin.feature.mail.model.AttachmentUi
 import app.velin.feature.mail.model.RecipientUi
@@ -33,6 +35,14 @@ import app.velin.feature.mail.mailbox.LabelSheet
 import app.velin.feature.mail.mailbox.MoveToSheet
 import app.velin.feature.mail.mailbox.labelChoices
 import org.junit.Rule
+import androidx.compose.material3.SnackbarHostState
+import app.velin.core.domain.InboxRuleField
+import app.velin.core.domain.SignatureType
+import app.velin.feature.mail.settings.InboxRuleUi
+import app.velin.feature.mail.settings.MailSettingsPage
+import app.velin.feature.mail.settings.MailSettingsScreen
+import app.velin.feature.mail.settings.MailSettingsUiState
+import app.velin.feature.mail.settings.SenderNameUi
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,6 +186,11 @@ class MailScreenshotTest {
     }
 
     @Test
+    fun sendLaterDialog() = captureScreen("send_later") {
+        ScheduleSendDialog(ScheduleUi(java.time.Instant.now().plus(java.time.Duration.ofDays(1)).toEpochMilli()), onEvent = {})
+    }
+
+    @Test
     fun moveSheet() = captureScreen("move_sheet") {
         MoveToSheet(
             folders = SampleMail.systemFolders.drop(1) + SampleMail.customFolders,
@@ -192,6 +207,37 @@ class MailScreenshotTest {
             onDismiss = {},
         )
     }
+
+    private val mailSettings = MailSettingsUiState(
+        loading = false,
+        signatureType = SignatureType.Custom,
+        customSignature = "Alex Martin\nVelin team",
+        defaultSender = "alex@tuta.com",
+        senders = persistentListOf(SenderNameUi("alex@tuta.com", "Alex Martin", true),
+            SenderNameUi("alex.m@tutamail.com", "", true), SenderNameUi("team@tuta.com", "Velin team", false)),
+        rules = persistentListOf(
+            InboxRuleUi("r1", InboxRuleField.From, "news@example.com", SampleMail.systemFolders[4], false),
+            InboxRuleUi("r2", InboxRuleField.SubjectContains, "/invoice/i", null, true)),
+        rulesAvailable = true,
+        folders = SampleMail.systemFolders,
+    )
+
+    private fun mailSettings(name: String, page: MailSettingsPage, state: MailSettingsUiState = mailSettings) = capture(name) {
+        MailSettingsScreen(page, state, {}, { _, _ -> null }, SnackbarHostState(), {})
+    }
+
+    @Test
+    fun signatureSettings() = mailSettings("settings_signature", MailSettingsPage.Signature)
+
+    @Test
+    fun senderSettings() = mailSettings("settings_senders", MailSettingsPage.Senders)
+
+    @Test
+    fun inboxRuleSettings() = mailSettings("settings_inbox_rules", MailSettingsPage.InboxRules)
+
+    @Test
+    fun inboxRuleSettingsFree() = mailSettings("settings_inbox_rules_free", MailSettingsPage.InboxRules,
+        MailSettingsUiState(loading = false, rulesAvailable = false))
 }
 
 private const val SETTLE_MS = 1_000L

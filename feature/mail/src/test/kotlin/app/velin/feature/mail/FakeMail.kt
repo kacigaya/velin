@@ -69,6 +69,8 @@ internal class FakeMailbox(folders: List<Folder>) : MailboxRepository {
 }
 
 internal class FakeMailRepo : MailRepository {
+    var signature = ""
+    override suspend fun newMailText(account: AccountId): String = signature
     val pages = mutableMapOf<FolderId, MutableStateFlow<MailPage>>()
     val moves = mutableListOf<Pair<List<MailId>, FolderId>>()
     var moveResult: Outcome<Unit> = Outcome.Success(Unit)
@@ -116,13 +118,18 @@ internal class FakeMailRepo : MailRepository {
         return Outcome.Success(Unit)
     }
     var storedDraft: Draft? = null
-    override suspend fun loadDraft(account: AccountId, id: MailId): Outcome<Draft> =
-        storedDraft?.let { Outcome.Success(it) } ?: Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
+    val loadedDrafts = mutableListOf<MailId>()
+    override suspend fun loadDraft(account: AccountId, id: MailId): Outcome<Draft> {
+        loadedDrafts += id
+        return storedDraft?.let { Outcome.Success(it) } ?: Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
+    }
     var response: Outcome<Draft> = Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
     val responseCalls = mutableListOf<Pair<MailId, app.velin.core.domain.ResponseKind>>()
     override suspend fun prepareResponse(account: AccountId, previous: MailId, kind: app.velin.core.domain.ResponseKind) =
         response.also { responseCalls += previous to kind }
     var saveGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val draftKeys = mutableMapOf<String, MailId>()
+    override suspend fun draftForKey(account: AccountId, key: String): MailId? = draftKeys[key]
     var saveFailure: app.velin.core.domain.Failure? = null
     val savedDrafts = mutableListOf<Draft>()
     val sentDrafts = mutableListOf<DraftId>()
@@ -133,6 +140,7 @@ internal class FakeMailRepo : MailRepository {
         saveGate?.await()
         saveFailure?.let { return Outcome.Failed(it) }
         val id = draft.id ?: DraftId(MailId(eid("drafts", "d${savedDrafts.size}")))
+        draft.localKey?.let { draftKeys[it] = id.value }
         if (draft.response != null) responseDrafts += id.value
         fun stored(name: String, mimeType: String, size: Long) =
             app.velin.core.domain.Attachment(app.velin.core.domain.AttachmentId(eid("files", "f${nextFile++}")), name, mimeType, size)
@@ -142,17 +150,29 @@ internal class FakeMailRepo : MailRepository {
         return Outcome.Success(app.velin.core.domain.SavedDraft(id,
             kept + draft.newAttachments.map { stored(it.name, it.mimeType, it.bytes.size.toLong()) }))
     }
-    var sendOutcome: Outcome<Unit> = Outcome.Success(Unit)
+    /** Null sends succeed with a receipt for the sent draft. */
+    var sendOutcome: Outcome<app.velin.core.domain.SendReceipt>? = null
+    val sendOptions = mutableListOf<app.velin.core.domain.SendOptions>()
+    val cancelled = mutableListOf<Pair<MailId, app.velin.core.domain.EntityId?>>()
+    override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: app.velin.core.domain.EntityId?): Outcome<Unit> {
+        cancelled += mail to sendJob
+        return cancelOutcome
+    }
+    var cancelOutcome: Outcome<Unit> = Outcome.Success(Unit)
     val responded = mutableListOf<MailId>()
+    /** Every mark, also for mail that answers nothing. */
+    val markCalls = mutableListOf<MailId>()
     var respondGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun markResponded(account: AccountId, sent: MailId): Outcome<Unit> {
         respondGate?.await()
+        markCalls += sent
         if (sent in responseDrafts) responded += sent
         return Outcome.Success(Unit)
     }
-    override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> {
+    override suspend fun sendDraft(account: AccountId, id: DraftId, options: app.velin.core.domain.SendOptions): Outcome<app.velin.core.domain.SendReceipt> {
         sentDrafts += id
-        return sendOutcome
+        sendOptions += options
+        return sendOutcome ?: Outcome.Success(app.velin.core.domain.SendReceipt(id.value))
     }
     var fingerprint: Outcome<String> = Outcome.Success("ab".repeat(32))
     val verifications = mutableListOf<Pair<String, String>>()
@@ -170,6 +190,16 @@ internal class FakeMailRepo : MailRepository {
     var download: Outcome<File> = Outcome.Failed(app.velin.core.domain.Failure.Unsupported)
     val downloads = mutableListOf<AttachmentId>()
     override suspend fun downloadAttachment(account: AccountId, id: AttachmentId): Outcome<File> = download.also { downloads += id }
-    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> = flowOf(Outcome.Success(emptyList()))
+    val searches = mutableListOf<String>()
+    var searchResult: (String) -> Outcome<List<MailSummary>> = { Outcome.Success(emptyList()) }
+    val coverage = MutableStateFlow(app.velin.core.domain.SearchCoverage(0, null, 0))
+    var olderResult: Outcome<Unit> = Outcome.Success(Unit)
+    var olderCalls = 0
+    override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> {
+        searches += query
+        return flowOf(searchResult(query))
+    }
+    override fun searchCoverage(account: AccountId): Flow<app.velin.core.domain.SearchCoverage> = coverage
+    override suspend fun loadOlderMail(account: AccountId): Outcome<Unit> { olderCalls++; return olderResult }
     override fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>> = flowOf(emptyList())
 }

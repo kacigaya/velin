@@ -1,5 +1,6 @@
 package app.velin
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,6 +32,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = application as VelinApplication
+        graph.push.start()
+        if (savedInstanceState == null) graph.push.open(intent)
         setContent {
             val appearance by graph.appearance.appearance.collectAsStateWithLifecycle()
             val dark = when (appearance.theme) {
@@ -50,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             KitTheme(VelinBrand, appearance.theme, dynamicColor = appearance.wallpaperColors) {
-                VelinApp(graph, appearance, graph.appearance::update, graph.updates)
+                VelinApp(graph, appearance, graph.appearance::update, graph.updates, graph.push)
                 val updateState by graph.updates.controller.state.collectAsStateWithLifecycle()
                 UpdateDialog(
                     state = updateState,
@@ -61,6 +64,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        (application as VelinApplication).push.open(intent)
     }
 
     private companion object {

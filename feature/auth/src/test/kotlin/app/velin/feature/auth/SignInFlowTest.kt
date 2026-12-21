@@ -26,6 +26,16 @@ class SignInFlowTest {
     val compose = createComposeRule()
 
     @Test
+    fun addingAnAccountCanBeCancelled() {
+        var cancelled = 0
+        compose.setContent {
+            KitTheme(VelinBrand) { SignInScreen(SignInUiState.Credentials(), onEvent = {}, onCancel = { cancelled++ }) }
+        }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnIdle { assertEquals(1, cancelled) }
+    }
+
+    @Test
     fun confirmsEmailBeforeSignInAndDropsPasswordWhenEditingAddress() {
         val attempts = mutableListOf<Pair<String, String>>()
         compose.setContent {

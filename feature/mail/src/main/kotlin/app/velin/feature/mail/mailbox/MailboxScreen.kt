@@ -135,6 +135,7 @@ sealed interface MailboxEvent {
     data object Compose : MailboxEvent
     data object OpenFolders : MailboxEvent
     data object OpenAccount : MailboxEvent
+    data object OpenSearch : MailboxEvent
     data object ToggleUnreadFilter : MailboxEvent
     data object ToggleAttachmentFilter : MailboxEvent
     data class Archive(val mailIds: Set<String>) : MailboxEvent
@@ -456,6 +457,11 @@ private fun FolderTopBar(
                 IconButton(onClick = { onEvent(MailboxEvent.OpenFolders) }) {
                     Icon(painterResource(VelinIcons.Menu), stringResource(R.string.mailbox_open_folders))
                 }
+            }
+        },
+        actions = {
+            IconButton(onClick = { onEvent(MailboxEvent.OpenSearch) }) {
+                Icon(painterResource(VelinIcons.Search), stringResource(R.string.search_open))
             }
         },
         scrollBehavior = scrollBehavior,

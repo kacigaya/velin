@@ -160,13 +160,13 @@ internal fun labelChoices(labels: List<LabelUi>, selectedMailLabels: List<Set<St
 /** Opens fully; a half-open stop adds nothing for short pickers. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun expandedSheetState() = rememberBottomSheetState(
+internal fun expandedSheetState() = rememberBottomSheetState(
     initialValue = SheetValue.Hidden,
     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
 )
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,

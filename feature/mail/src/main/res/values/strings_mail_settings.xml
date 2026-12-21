@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mail_settings_back">Back</string>
+    <string name="mail_settings_retry">Retry</string>
+    <string name="mail_settings_load_failed">Couldn\'t load mail settings</string>
+    <string name="mail_settings_saved">Saved</string>
+    <string name="mail_settings_save_failed">Couldn\'t save. Check your connection and try again.</string>
+    <string name="mail_settings_save">Save</string>
+    <string name="mail_settings_cancel">Cancel</string>
+
+    <string name="signature_title">Signature</string>
+    <string name="signature_type">Signature for new mail, replies and forwards</string>
+    <string name="signature_default">Default</string>
+    <string name="signature_default_summary">Secured with Tuta Mail</string>
+    <string name="signature_custom">Custom</string>
+    <string name="signature_custom_summary">Your own text</string>
+    <string name="signature_none">None</string>
+    <string name="signature_none_summary">No signature</string>
+    <string name="signature_text">Signature text</string>
+    <string name="signature_plain_note">Velin edits the signature as plain text. Saving changed text removes formatting set in another app.</string>
+
+    <string name="senders_title">Sender addresses</string>
+    <string name="senders_default">Default sender</string>
+    <string name="senders_names">Sender names</string>
+    <string name="senders_no_name">No sender name</string>
+    <string name="senders_shared">Shared mailbox. Change it in the official Tuta app.</string>
+    <string name="senders_edit_name">Sender name</string>
+    <string name="senders_edit_for">Name shown with %1$s</string>
+    <string name="senders_aliases_note">To add or delete addresses, use the official Tuta app.</string>
+
+    <string name="rules_title">Inbox rules</string>
+    <string name="rules_summary">Move new mail to a folder</string>
+    <string name="rules_empty">No inbox rules</string>
+    <string name="rules_paid_only">Inbox rules need a paid Tuta plan.</string>
+    <string name="rules_add">Add rule</string>
+    <string name="rules_delete">Delete rule</string>
+    <string name="rules_delete_title">Delete this rule?</string>
+    <string name="rules_delete_body">New mail that matches it stays in the inbox.</string>
+    <string name="rules_rule_summary">%1$s · to %2$s</string>
+    <string name="rules_never_spam">Never send it to Spam</string>
+    <string name="rules_field">Field</string>
+    <string name="rules_value">Value</string>
+    <string name="rules_value_address_help">Email address, domain or /regular expression/</string>
+    <string name="rules_value_text_help">Text or /regular expression/</string>
+    <string name="rules_target">Target folder</string>
+    <string name="rules_deleted_folder">Deleted folder</string>
+    <string name="rules_note">Rules run on new mail while Velin is open. Velin has no spam filter of its own, so a rule that does not skip the spam filter leaves Spam alone.</string>
+    <string name="rules_field_from">From/Sender</string>
+    <string name="rules_field_to">To recipient</string>
+    <string name="rules_field_cc">Cc recipient</string>
+    <string name="rules_field_bcc">Bcc recipient</string>
+    <string name="rules_field_subject">Subject contains</string>
+    <string name="rules_field_header">Header contains</string>
+    <string name="rules_problem_empty">Please enter a value.</string>
+    <string name="rules_problem_regex">Regular expression is not valid.</string>
+    <string name="rules_problem_address">Email address or domain is not valid.</string>
+    <string name="rules_problem_exists">This rule already exists.</string>
+</resources>

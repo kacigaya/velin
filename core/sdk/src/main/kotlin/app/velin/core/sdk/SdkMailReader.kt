@@ -16,6 +16,8 @@ data class ReadAttachment(val id: ReadId, val name: String, val mimeType: String
 data class ReadAttachmentContent(val metadata: ReadAttachment, val bytes: ByteArray)
 
 data class ReadAddress(val address: String, val name: String)
+/** Read-only mail addresses of one Tuta contact. */
+data class ReadContact(val firstName: String, val lastName: String, val nickname: String, val company: String, val addresses: List<String>)
 data class ReadMessage(val id: ReadId, val sender: ReadAddress, val to: List<ReadAddress>,
     val cc: List<ReadAddress>, val bcc: List<ReadAddress>, val replyTo: List<ReadAddress>,
     val subject: String, val sentMillis: Long, val confidential: Boolean, val unread: Boolean,
@@ -30,6 +32,8 @@ data class WriteDraft(val id: ReadId?, val sender: ReadAddress, val to: List<Rea
     val previous: ReadId? = null, val conversationType: Long = 0, val forwarded: List<ReadId> = emptyList(),
     val newFiles: List<WriteFile> = emptyList())
 class WriteFile(val name: String, val mimeType: String, val bytes: ByteArray)
+/** [passwords] maps an address without Tuta keys to its password. In memory only; JVM strings cannot be cleared. */
+class WriteSend(val passwords: Map<String, String> = emptyMap(), val sendAtMillis: Long? = null, val allowUndo: Boolean = false)
 data class SavedDraftRead(val id: ReadId, val added: List<ReadAttachment>)
 
 class TrustedIdentity(val key: ByteArray, val version: Long, val manual: Boolean)
@@ -46,7 +50,10 @@ interface SdkMailReader {
     suspend fun recipientFingerprint(address: String): String = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun verifyRecipient(address: String, fingerprint: String): Unit = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun untrustRecipient(address: String): Unit = throw SdkException(SdkFailure.DraftUnsupported)
-    suspend fun sendDraft(id: ReadId): Unit = throw SdkException(SdkFailure.DraftUnsupported)
+    /** Returns the send job while the server holds the mail for undo. */
+    suspend fun sendDraft(id: ReadId, options: WriteSend = WriteSend()): ReadId? = throw SdkException(SdkFailure.DraftUnsupported)
+    /** Stops an undoable send ([sendJob] set) or a scheduled mail. */
+    suspend fun cancelSend(mail: ReadId, sendJob: ReadId?): Unit = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun resolveRecipient(address: String): ReadRecipient = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun saveDraft(draft: WriteDraft): SavedDraftRead = throw SdkException(SdkFailure.DraftUnsupported)
     suspend fun loadDraft(id: ReadId): ReadMessage = throw SdkException(SdkFailure.DraftUnsupported)
@@ -61,6 +68,10 @@ interface SdkMailReader {
     /** Marks one mail as phishing before it is reported. False when its status was already set. */
     suspend fun markPhishing(id: ReadId): Boolean = throw SdkException(SdkFailure.Protocol)
     suspend fun senders(): List<ReadAddress> = throw SdkException(SdkFailure.Protocol)
+    suspend fun contacts(): List<ReadContact> = throw SdkException(SdkFailure.Protocol)
+    /** Finds or creates this device's SSE push identifier for the signed-in user. True when this call created it. */
+    suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = throw SdkException(SdkFailure.Protocol)
+    val settings: SdkMailSettings get() = throw SdkException(SdkFailure.Protocol)
     suspend fun folders(): List<ReadFolder>
     suspend fun unread(folder: ReadFolder): Long
     suspend fun entries(list: String, cursor: String?): List<ReadEntry>
@@ -106,7 +117,12 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
     override suspend fun untrustRecipient(address: String) {
         (trust ?: throw SdkException(SdkFailure.DraftUnsupported)).untrust(address)
     }
-    override suspend fun sendDraft(id: ReadId): Unit = api { facade.velinSendDraft(id.native()) }
+    override suspend fun sendDraft(id: ReadId, options: WriteSend): ReadId? = api {
+        require(options.sendAtMillis == null || options.sendAtMillis >= 0)
+        facade.velinSendDraft(id.native(), VelinSendOptions(options.passwords.map { (address, password) -> VelinExternalPassword(address, password) },
+            options.sendAtMillis?.toULong(), options.allowUndo)).sendJob?.readId()
+    }
+    override suspend fun cancelSend(mail: ReadId, sendJob: ReadId?): Unit = api { facade.velinCancelSend(mail.native(), sendJob?.native()) }
     override suspend fun resolveRecipient(address: String): ReadRecipient = api {
         val result = facade.velinResolveRecipient(address)
         ReadRecipient(result.internal, when (result.keyState) {
@@ -174,8 +190,15 @@ internal class NativeMailReader(private val facade: MailFacade, private val trus
         require(bytes.size.toLong() <= metadata.size)
         ReadAttachmentContent(metadata, bytes)
     }
+    override suspend fun registerPush(identifier: String, displayName: String, language: String): Boolean = api {
+        facade.velinRegisterPush(identifier, displayName, language)
+    }
+    override val settings: SdkMailSettings = NativeMailSettings(facade)
     override suspend fun senders(): List<ReadAddress> = api {
         facade.velinSenders().map { ReadAddress(it.address, it.name) }
+    }
+    override suspend fun contacts(): List<ReadContact> = api {
+        facade.velinContacts().map { ReadContact(it.firstName, it.lastName, it.nickname, it.company, it.addresses) }
     }
     override suspend fun folders(): List<ReadFolder> = api {
         facade.velinFolders().map { folder ->

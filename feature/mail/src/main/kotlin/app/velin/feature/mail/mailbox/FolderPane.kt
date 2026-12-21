@@ -3,6 +3,7 @@ package app.velin.feature.mail.mailbox
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,7 @@ fun FolderPane(
     modifier: Modifier = Modifier,
     showAccount: Boolean = true,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
+    onAccountClick: (() -> Unit)? = null,
 ) {
     val itemPadding = NavigationDrawerItemDefaults.ItemPadding
     LazyColumn(
@@ -74,7 +77,7 @@ fun FolderPane(
         },
     ) {
         if (showAccount) state.account?.let { account ->
-            item(key = "account") { AccountHeader(account) }
+            item(key = "account") { AccountHeader(account, onAccountClick) }
         }
         items(state.systemFolders, key = { it.id }) { folder ->
             FolderItem(folder, selected = folder.id == state.selectedId, onClick = { onFolderClick(folder) }, Modifier.padding(itemPadding))
@@ -170,10 +173,12 @@ private fun FolderItem(folder: FolderUi, selected: Boolean, onClick: () -> Unit,
 }
 
 @Composable
-private fun AccountHeader(account: AccountUi) {
+private fun AccountHeader(account: AccountUi, onClick: (() -> Unit)?) {
+    val switchLabel = stringResource(R.string.accounts_switch)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = switchLabel, role = Role.Button, onClick = onClick))
             .padding(horizontal = 28.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -190,6 +195,7 @@ private fun AccountHeader(account: AccountUi) {
                 )
             }
         }
+        if (onClick != null) Icon(painterResource(VelinIcons.ExpandMore), contentDescription = null)
     }
     Spacer(Modifier.height(4.dp))
 }

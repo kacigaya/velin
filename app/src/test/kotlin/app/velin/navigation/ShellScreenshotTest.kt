@@ -152,12 +152,14 @@ class ShellScreenshotTest {
         override val auth = FakeGraph.auth
         override val mailbox: MailboxRepository? = null
         override val mail: MailRepository? = null
+        override val scope = FakeGraph.scope
     })
 }
 
 private fun id(list: String, element: String) = EntityId(ListId(list), ElementId(element))
 
 internal object FakeGraph : AppGraph {
+    override val scope = kotlinx.coroutines.MainScope()
     private val account = Account(AccountId(ElementId("u1")), Address("alex@tuta.com", "Alex Martin"))
     private val now = Instant.now().truncatedTo(ChronoUnit.HOURS)
     private val folders = listOf(
@@ -176,12 +178,14 @@ internal object FakeGraph : AppGraph {
 
     override val auth = object : AuthRepository {
         override val state: Flow<AuthState> = MutableStateFlow(AuthState.Active(account))
+        override val accounts: Flow<List<Account>> = MutableStateFlow(listOf(account))
         override suspend fun signIn(address: String, password: CharArray) = Unit
         override suspend fun answerSecondFactor(answer: SecondFactorAnswer) = Unit
         override suspend fun cancelSignIn() = Unit
         override suspend fun resume(account: AccountId) = Unit
         override suspend fun removeSavedAccount(account: AccountId): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun signOut(account: AccountId): Outcome<Unit> = Outcome.Success(Unit)
+        override fun claimLaunchResume() = false
     }
     override val mailbox: MailboxRepository = object : MailboxRepository {
         override fun folders(account: AccountId): Flow<List<Folder>> = flowOf(folders)
@@ -229,7 +233,7 @@ internal object FakeGraph : AppGraph {
         override suspend fun move(account: AccountId, ids: List<MailId>, target: FolderId): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun setLabels(account: AccountId, ids: List<MailId>, labels: List<LabelId>): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun saveDraft(account: AccountId, draft: Draft): Outcome<app.velin.core.domain.SavedDraft> = Outcome.Failed(Failure.Unsupported)
-        override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> = Outcome.Failed(Failure.Unsupported)
+        override suspend fun sendDraft(account: AccountId, id: DraftId, options: app.velin.core.domain.SendOptions): Outcome<app.velin.core.domain.SendReceipt> = Outcome.Failed(Failure.Unsupported)
         override suspend fun downloadAttachment(account: AccountId, id: AttachmentId): Outcome<File> = Outcome.Failed(Failure.Unsupported)
         override fun search(account: AccountId, query: String): Flow<Outcome<List<MailSummary>>> = flowOf(Outcome.Success(emptyList()))
         override fun suggestRecipients(account: AccountId, query: String): Flow<List<Recipient>> = flowOf(emptyList())

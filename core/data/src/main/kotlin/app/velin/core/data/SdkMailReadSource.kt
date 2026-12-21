@@ -21,8 +21,12 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
     override suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = read(account) {
         it.untrustRecipient(address.trim().lowercase(java.util.Locale.ROOT))
     }
-    override suspend fun sendDraft(account: AccountId, id: DraftId): Outcome<Unit> = read(account) { sdk ->
-        sdk.sendDraft(id.value.value.readId())
+    override suspend fun sendDraft(account: AccountId, id: DraftId, options: SendOptions): Outcome<SendReceipt> = read(account) { sdk ->
+        val job = sdk.sendDraft(id.value.value.readId(), WriteSend(options.externalPasswords, options.sendAt?.toEpochMilli(), options.allowUndo))
+        SendReceipt(id.value, job?.domain())
+    }
+    override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: EntityId?): Outcome<Unit> = read(account) { sdk ->
+        sdk.cancelSend(mail.value.readId(), sendJob?.readId())
     }
     override suspend fun resolveRecipient(account: AccountId, address: String): Outcome<Recipient> {
         // RecipientsModel cleans addresses before resolving their type.
@@ -135,6 +139,12 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
     private fun batches(ids: List<MailId>): List<List<ReadId>> = ids.distinct().map { it.value.readId() }
         .groupBy { it.list }.values.flatMap { it.chunked(50) }
 
+    override suspend fun contacts(account: AccountId): Outcome<List<Address>> = read(account) { sdk ->
+        sdk.contacts().flatMap { contact ->
+            val name = contactName(contact.firstName, contact.lastName, contact.nickname, contact.company)
+            contact.addresses.map { Address(it, name) }
+        }.take(MAX_CONTACT_ADDRESSES)
+    }
     override suspend fun mailbox(account: AccountId): Outcome<MailboxSnapshot> = read(account) { sdk ->
         val sets = sdk.folders()
         val labels = sets.filter { it.kind == 8L }.map { Label(LabelId(it.id.domain()), it.name, it.color) }
@@ -142,7 +152,7 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
             Folder(FolderId(it.id.domain()), it.name, folderKind(it.kind), unreadOrZero(sdk, it),
                 it.parent?.let { p -> FolderId(p.domain()) })
         }
-        MailboxSnapshot(folders, labels, sdk.senders().map { SenderAlias(it.address(), enabled = true) },
+        MailboxSnapshot(folders, labels, sdk.senders().defaultFirst(sdk).map { SenderAlias(it.address(), enabled = true) },
             sets.filter { it.kind != 7L }.associate { it.entries to it.id.domain() })
     }
     override suspend fun locate(account: AccountId, ids: List<MailId>): Outcome<Map<MailId, LocatedMail?>> = read(account) { sdk ->
@@ -221,11 +231,9 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
                 SdkFailure.IdentityTrustStorage -> Failure.RecipientResolution(RecipientResolutionReason.TrustStorageUnavailable)
                 SdkFailure.SendUnsupported -> Failure.Unsupported.Operation(when (e.reason) {
                     1 -> UnsupportedReason.ScheduledSend
-                    2 -> UnsupportedReason.NonConfidentialSend
                     3 -> UnsupportedReason.Attachments
                     4 -> UnsupportedReason.ReplyOrForward
                     5 -> UnsupportedReason.IdentityTrustStore
-                    6 -> UnsupportedReason.ExternalRecipient
                     7 -> UnsupportedReason.CalendarMail
                     8 -> UnsupportedReason.CustomReplyTo
                     else -> UnsupportedReason.Unspecified
@@ -233,6 +241,8 @@ internal class SdkMailReadSource(private val sessions: SessionReadAccess) : Mail
                 SdkFailure.SendBlocked -> when (e.reason) {
                     0 -> Failure.SendBlocked(SendBlockReason.RecipientNotFound, e.recipientIndices)
                     1 -> Failure.SendBlocked(SendBlockReason.KeyMismatch, e.recipientIndices)
+                    2 -> Failure.SendBlocked(SendBlockReason.PasswordMissing, e.recipientIndices)
+                    3 -> Failure.SendBlocked(SendBlockReason.SharedMailbox, e.recipientIndices)
                     else -> Failure.Protocol(502)
                 }
                 SdkFailure.RecipientRateLimited -> Failure.RecipientResolution(RecipientResolutionReason.RateLimited)
@@ -289,3 +299,5 @@ private fun ReadAttachment.domainAttachment() = Attachment(AttachmentId(id.domai
 
 // TutanotaConstants.ts MailState.RECEIVED.
 private const val MAIL_STATE_RECEIVED = 2L
+// Bounds the offline file. Upstream loads every contact; this keeps the file far below its size limit.
+private const val MAX_CONTACT_ADDRESSES = 10_000

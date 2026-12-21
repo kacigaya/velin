@@ -27,6 +27,7 @@ import org.junit.Test
 class SignInViewModelTest {
     private class FakeAuth : AuthRepository {
         override val state = MutableStateFlow<AuthState>(AuthState.Credentials(emptyList()))
+        override val accounts = MutableStateFlow<List<Account>>(emptyList())
         val calls = mutableListOf<String>()
         override suspend fun signIn(address: String, password: CharArray) { calls += "signIn:$address:${String(password)}" }
         override suspend fun answerSecondFactor(answer: SecondFactorAnswer) { calls += "2fa:$answer" }
@@ -34,6 +35,8 @@ class SignInViewModelTest {
         override suspend fun resume(account: AccountId) { calls += "resume:${account.value.value}" }
         override suspend fun removeSavedAccount(account: AccountId): Outcome<Unit> { calls += "remove"; return Outcome.Success(Unit) }
         override suspend fun signOut(account: AccountId): Outcome<Unit> = Outcome.Success(Unit)
+        private var launch = true
+        override fun claimLaunchResume() = launch.also { launch = false }
     }
 
     private val auth = FakeAuth()
@@ -92,11 +95,28 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun doesNotResumeWithSeveralAccountsOrAnError() = runTest {
+    fun resumesTheLastUsedOfSeveralAccounts() = runTest {
         val a = Account(AccountId(ElementId("u1")), Address("a@tuta.com"))
         val b = Account(AccountId(ElementId("u2")), Address("b@tuta.com"))
         auth.state.value = AuthState.Credentials(listOf(a, b))
         SignInViewModel(auth)
+        assertEquals(listOf("resume:u2"), auth.calls)
+    }
+
+    @Test
+    fun aLaterSignInScreenInTheSameProcessDoesNotResume() = runTest {
+        val a = Account(AccountId(ElementId("u1")), Address("a@tuta.com"))
+        val b = Account(AccountId(ElementId("u2")), Address("b@tuta.com"))
+        auth.state.value = AuthState.Active(b)
+        SignInViewModel(auth)
+        auth.state.value = AuthState.Credentials(listOf(a))
+        SignInViewModel(auth)
+        assertTrue(auth.calls.isEmpty())
+    }
+
+    @Test
+    fun doesNotResumeOverAnError() = runTest {
+        val a = Account(AccountId(ElementId("u1")), Address("a@tuta.com"))
         auth.state.value = AuthState.Credentials(listOf(a), error = AuthError.Offline)
         SignInViewModel(auth)
         assertTrue(auth.calls.isEmpty())

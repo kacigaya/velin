@@ -45,6 +45,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import androidx.lifecycle.SavedStateHandle
+import app.velin.core.domain.SendReceipt
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ComposerViewModelTest {
@@ -53,10 +58,12 @@ class ComposerViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
+    private val now = Instant.parse("2026-12-20T10:00:00Z")
+
     private fun TestScope.viewModel(draft: String? = null, respondTo: String? = null,
-        kind: ResponseKind = ResponseKind.Reply): ComposerViewModel {
+        kind: ResponseKind = ResponseKind.Reply, savedState: SavedStateHandle = SavedStateHandle()): ComposerViewModel {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        return ComposerViewModel(testAccount, mailbox, repo, draft, respondTo, kind).also { vm ->
+        return ComposerViewModel(testAccount, mailbox, repo, draft, respondTo, kind, savedState, { now }, ZoneOffset.UTC).also { vm ->
             backgroundScope.launch { vm.state.collect {} }
             runCurrent()
         }
@@ -88,6 +95,24 @@ class ComposerViewModelTest {
         vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("Lena", "lena@tuta.com")))
         runCurrent()
         assertTrue(vm.state.value.canSend)
+    }
+
+    @Test
+    fun newMailStartsWithTheSignatureAndClosesWithoutADraftUntilEdited() = runTest {
+        repo.signature = "\n-- \nAlex"
+        val vm = viewModel()
+        assertEquals("\n-- \nAlex", vm.body.text.toString())
+        assertEquals(0, vm.body.selection.start)
+        assertEquals(mapOf("alex@tuta.com" to "Alex"), vm.state.value.senderNames)
+        advanceTimeBy(5_000); runCurrent()
+        vm.onEvent(ComposerEvent.Close)
+        runCurrent()
+        assertTrue("an untouched signature saves nothing", repo.savedDrafts.isEmpty())
+        val edited = viewModel()
+        edit { edited.body.edit { insert(0, "Hi") } }
+        edited.onEvent(ComposerEvent.Close)
+        runCurrent()
+        assertEquals("Hi\n-- \nAlex", repo.savedDrafts.single().plainText)
     }
 
     @Test
@@ -465,5 +490,147 @@ class ComposerViewModelTest {
         assertTrue("index 1 is the first Cc", vm.state.value.cc.single().keyChanged)
         assertEquals(ComposerEffect.Failed(repo.sendOutcome.let { (it as Outcome.Failed).failure }), vm.effects.first())
         assertFalse(vm.state.value.canSend)
+    }
+
+    @Test
+    fun passwordsGoOnlyToTheSendAndAnUndoableSendReachesTheHost() = runTest {
+        repo.resolved["friend@example.com"] = Recipient(Address("friend@example.com"), RecipientType.External)
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "friend@example.com")))
+        runCurrent()
+        assertFalse("a confidential external mail needs a password", vm.state.value.canSend)
+        vm.onEvent(ComposerEvent.SetExternalPassword("friend@example.com", "s3cret phrase"))
+        runCurrent()
+        assertTrue(vm.state.value.canSend)
+        val job = eid("jobs", "j1")
+        repo.sendOutcome = Outcome.Success(SendReceipt(MailId(eid("drafts", "d1")), job))
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        val options = repo.sendOptions.single()
+        assertEquals(mapOf("friend@example.com" to "s3cret phrase"), options.externalPasswords)
+        assertTrue(options.allowUndo)
+        assertEquals(null, options.sendAt)
+        assertTrue(repo.savedDrafts.last().confidential)
+        val sent = vm.effects.first() as ComposerEffect.Sent
+        assertEquals(UndoSend(SendReceipt(MailId(eid("drafts", "d1")), job), "drafts/d1", now), sent.undo)
+        assertFalse(sent.scheduled)
+    }
+
+    @Test
+    fun aWeakPasswordSendsOnlyAfterConfirmation() = runTest {
+        repo.resolved["friend@example.com"] = Recipient(Address("friend@example.com", "Friend"), RecipientType.External)
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("Friend", "friend@example.com")))
+        vm.onEvent(ComposerEvent.SetExternalPassword("friend@example.com", "friend1234"))
+        runCurrent()
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        assertTrue(vm.state.value.confirmWeakPasswords)
+        assertTrue(repo.sentDrafts.isEmpty())
+        vm.onEvent(ComposerEvent.CancelWeakPasswords)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertTrue(repo.sentDrafts.isEmpty())
+        vm.onEvent(ComposerEvent.Send)
+        vm.onEvent(ComposerEvent.ConfirmWeakPasswords)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertEquals(mapOf("friend@example.com" to "friend1234"), repo.sendOptions.single().externalPasswords)
+    }
+
+    @Test
+    fun aWeakPasswordNeedsNoConfirmationWithoutEncryption() = runTest {
+        repo.resolved["friend@example.com"] = Recipient(Address("friend@example.com"), RecipientType.External)
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "friend@example.com")))
+        vm.onEvent(ComposerEvent.SetExternalPassword("friend@example.com", "a"))
+        vm.onEvent(ComposerEvent.SetConfidential(false))
+        runCurrent()
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertEquals(1, repo.sentDrafts.size)
+    }
+
+    @Test
+    fun mailWithoutExternalRecipientsIsAlwaysConfidential() = runTest {
+        repo.resolved["lena@tuta.com"] = internal("lena@tuta.com")
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "lena@tuta.com")))
+        vm.onEvent(ComposerEvent.SetConfidential(false))
+        runCurrent()
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        assertTrue(repo.savedDrafts.last().confidential)
+    }
+
+    @Test
+    fun sendLaterSuggestsTomorrowMorningAndRefusesTimesOutOfRange() = runTest {
+        repo.resolved["lena@tuta.com"] = internal("lena@tuta.com")
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "lena@tuta.com")))
+        runCurrent()
+        vm.onEvent(ComposerEvent.SendLater)
+        runCurrent()
+        assertEquals(Instant.parse("2026-12-21T08:00:00Z").toEpochMilli(), vm.state.value.schedule?.initialMillis)
+        vm.onEvent(ComposerEvent.ScheduleSend(now + Duration.ofMinutes(1)))
+        runCurrent()
+        assertEquals(ScheduleError.TooSoon, vm.state.value.schedule?.error)
+        vm.onEvent(ComposerEvent.ScheduleSend(now + Duration.ofDays(32)))
+        runCurrent()
+        assertEquals(ScheduleError.TooLate, vm.state.value.schedule?.error)
+        assertTrue(repo.sentDrafts.isEmpty())
+        val at = now + Duration.ofDays(3)
+        vm.onEvent(ComposerEvent.ScheduleSend(at))
+        runCurrent()
+        assertEquals(null, vm.state.value.schedule)
+        assertEquals(at, repo.sendOptions.single().sendAt)
+        assertEquals(ComposerEffect.Sent(undo = null, scheduled = true), vm.effects.first())
+    }
+
+    @Test
+    fun reopensTheSavedDraftAfterProcessDeath() = runTest {
+        val saved = SavedStateHandle()
+        val first = viewModel(savedState = saved)
+        edit { first.subject.setTextAndPlaceCursorAtEnd("Hello") }
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals("drafts/d1", saved.get<String>("draftId"))
+        repo.storedDraft = repo.savedDrafts.last().copy(id = DraftId(MailId(eid("drafts", "d1"))))
+        val restored = viewModel(savedState = saved)
+        runCurrent()
+        assertEquals(listOf(MailId(eid("drafts", "d1"))), repo.loadedDrafts)
+        assertEquals("Hello", restored.subject.text.toString())
+    }
+
+    @Test
+    fun reopensADraftWhoseFirstSaveReturnedAfterTheStateWasSaved() = runTest {
+        val live = SavedStateHandle()
+        val first = viewModel(savedState = live)
+        edit { first.subject.setTextAndPlaceCursorAtEnd("Hello") }
+        repo.saveGate = kotlinx.coroutines.CompletableDeferred()
+        first.onEvent(ComposerEvent.Background)
+        runCurrent()
+        val captured = SavedStateHandle(live.keys().associateWith { live.get<Any>(it) })
+        repo.saveGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(null, captured.get<String>("draftId"))
+        val id = DraftId(MailId(eid("drafts", "d1")))
+        repo.storedDraft = repo.savedDrafts.single().copy(id = id)
+        val restored = viewModel(savedState = captured)
+        assertEquals(listOf(id.value), repo.loadedDrafts)
+        assertEquals("Hello", restored.subject.text.toString())
+        edit { restored.body.setTextAndPlaceCursorAtEnd("More") }
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals(id, repo.savedDrafts.last { it.plainText == "More" }.id)
+        assertEquals("one draft is created", 1, repo.savedDrafts.count { it.id == null })
+    }
+
+    @Test
+    fun goingToTheBackgroundSavesAnEditAtOnce() = runTest {
+        val vm = viewModel()
+        edit { vm.subject.setTextAndPlaceCursorAtEnd("Hello") }
+        vm.onEvent(ComposerEvent.Background)
+        runCurrent()
+        assertEquals(1, repo.savedDrafts.size)
     }
 }

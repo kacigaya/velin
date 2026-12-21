@@ -43,7 +43,7 @@
 
 </details>
 
-Velin is alpha software. It has no new-mail notification yet, and it cannot send to addresses outside Tuta. See the [roadmap](ROADMAP.md) for what works now and what comes next.
+Velin is alpha software. Sending to addresses outside Tuta, notifications, search, mail settings and multiple accounts are new and not yet checked against a live account. See the [roadmap](ROADMAP.md) for what works now and what comes next.
 
 > [!NOTE]
 > Velin is an independent open-source project. It is not affiliated with, endorsed by, or connected to Tuta GmbH.
@@ -95,6 +95,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you cloned w
 | [`core/data/`](core/data/) | Repositories, offline store, decryption pipeline, image consent |
 | [`core/sdk/`](core/sdk/) | Pinned Rust SDK AAR and typed Kotlin adapters |
 | [`core/network/`](core/network/) | HTTP transport, session headers, WebSocket event bus |
+| [`core/notifications/`](core/notifications/) | SSE push connection, background jobs, mail notifications |
 | [`core/html/`](core/html/) | Mail HTML sanitizer |
 | [`feature/auth/`](feature/auth/) | Sign-in, two-factor codes, saved accounts |
 | [`feature/mail/`](feature/mail/) | Mailbox, folder drawer, conversation, composer |
@@ -130,8 +131,8 @@ Velin sends requests to your Tuta account server, and to GitHub for the update c
 - **Is it a Tuta product?** No. Velin is an independent client. Tuta GmbH does not endorse it or support it.
 - **Do I need a Tuta account?** Yes. Velin signs in to your Tuta account and uses the same encryption.
 - **Does it need Google Play services?** No. Dynamic color and the Keystore come from Android itself.
-- **Can I send to addresses outside Tuta?** Not yet. Confidential mail to other Tuta users works.
-- **Why is there no new-mail notification?** That work is milestone M7. Until then, mail updates when you open the app or return to it.
+- **Can I send to addresses outside Tuta?** The code is in place, with or without a password, but it is not yet checked against a live account. The latest release cannot do it.
+- **Are there new-mail notifications?** The code is in place and needs no Google Play services, but it is not yet checked against a live account. The latest release has none: mail updates when you open the app or return to it.
 - **Which devices does the APK run on?** 64-bit ARM phones and tablets, and x86_64 emulators. There is no 32-bit build.
 - **How do I verify a download?** Compare the APK with `SHA256SUMS` of the release, or run `apksigner verify --print-certs`.
 - **Where do I report a bug?** Open an issue on [GitHub](https://github.com/kacigaya/velin/issues). Do not paste real mail content or account details.

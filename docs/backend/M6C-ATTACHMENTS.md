@@ -64,7 +64,7 @@ data class SavedDraft(val id: DraftId, val attachments: List<Attachment>)
    progress bar meanwhile.
 6. Inline images in the quote are not carried. A forward attaches them as
    ordinary files.
-7. Scheduled send and external recipients remain unsupported.
+7. Scheduled send and external recipients use this path; see [M6d](M6D-EXTERNAL-SEND.md).
 
 ## Offline verification
 

@@ -27,9 +27,13 @@ internal class BackendAuthRepository(
     /** Deletes saved mail after the account is removed from this device. */
     private val forgetSavedMail: suspend (AccountId) -> Unit = {},
     private val retryDelay: suspend (Long) -> Unit = { delay(it) },
+    /** This device's push identifier, if it has one. Sign-out deletes it on the server. */
+    private val pushIdentifier: (String) -> String? = { null },
 ) : AuthRepository, SessionReadAccess {
     private val mutableState = MutableStateFlow<AuthState>(AuthState.Credentials(emptyList(), busy = true))
     override val state: StateFlow<AuthState> = mutableState.asStateFlow()
+    private val savedAccounts = MutableStateFlow<List<Account>>(emptyList())
+    override val accounts: StateFlow<List<Account>> = savedAccounts.asStateFlow()
     private val mutex = Mutex()
     private var generation = 0L
     private var closed = false
@@ -37,6 +41,8 @@ internal class BackendAuthRepository(
     private var resuming: AccountId? = null
     private var polling: Job? = null
     private var session: AutoCloseable? = null
+    private val launchResume = java.util.concurrent.atomic.AtomicBoolean(true)
+    override fun claimLaunchResume() = launchResume.getAndSet(false)
 
     override suspend fun <T> read(account: AccountId, operation: suspend (SdkMailReader) -> Outcome<T>): Outcome<T> = mutex.withLock {
         val active = mutableState.value as? AuthState.Active
@@ -52,7 +58,8 @@ internal class BackendAuthRepository(
             if (!closed && generation == 0L) try { credentials() } catch (_: Exception) { credentialsError(AuthError.Unknown) }
         }
     }
-    private fun accounts() = store.all().map { account(it) }
+    private fun accounts() = store.all().map { account(it) }.also { savedAccounts.value = it }
+    private fun publishAccounts() { try { accounts() } catch (_: Exception) {} }
     private fun account(c: SavedCredentials) = Account(AccountId(ElementId(c.user)), Address(c.login))
     private fun credentials() {
         try { mutableState.value = AuthState.Credentials(accounts()) }
@@ -137,15 +144,30 @@ internal class BackendAuthRepository(
             }
         }
     }
+    /**
+     * LoginViewModel.ts formLogin: no two saved entries share a user or a login. Older sessions of either are deleted
+     * on the server, best effort, after the new credentials are saved.
+     */
     private suspend fun activate(ticket: Long, c: SavedCredentials) {
         val loaded = loader.load(c)
         var keep = false
         try {
             mutex.withLock {
                 if (generation == ticket) {
+                    val replaced = (try { store.all() } catch (_: Exception) { emptyList() })
+                        .filter { (it.user == c.user || it.login == c.login) && it.token != c.token }
+                        .map { it to (if (it.user == c.user) null else pushIdentifier(it.user)) }
+                    replaced.forEach { (old, _) -> if (old.user != c.user) store.remove(old.user) }
                     store.save(c)
+                    publishAccounts()
                     session = loaded; keep = true; pending = null; resuming = null
                     mutableState.value = AuthState.Active(account(c))
+                    if (replaced.isNotEmpty()) scope.launch {
+                        for ((old, identifier) in replaced) {
+                            if (old.user != c.user) forgetSavedMail(account(old).id)
+                            try { service.revoke(old.token, identifier) } catch (_: Exception) {}
+                        }
+                    }
                 }
             }
         } finally { if (!keep) loaded.close() }
@@ -235,6 +257,7 @@ internal class BackendAuthRepository(
                 val c = saved
                 if (e is SdkException && e.failure == SdkFailure.InvalidAccessToken) mutableState.value = AuthState.Expired(account)
                 else if (c != null && authError(e) == AuthError.Offline && hasSavedMail(account)) {
+                    try { store.save(c); publishAccounts() } catch (_: Exception) {}
                     mutableState.value = AuthState.Active(account(c))
                     retryResume(ticket, c)
                 }
@@ -263,34 +286,49 @@ internal class BackendAuthRepository(
             }
         }
     }
-    // Saved mail is deleted outside the lock: reads hold their own lock while they call read().
+    /**
+     * Saved mail is deleted outside the lock: reads hold their own lock while they call read(). LoginViewModel.ts
+     * deleteCredentials: the session and push identifier are deleted on the server too, as far as the network allows.
+     */
     override suspend fun removeSavedAccount(account: AccountId): Outcome<Unit> = withContext(Dispatchers.IO) {
         mutex.withLock {
             try {
+                val revoke = try { store.all().firstOrNull { it.user == account.value.value }?.let { it.token to pushIdentifier(it.user) } }
+                    catch (_: Exception) { null }
                 store.remove(account.value.value)
-                if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
-                if (mutableState.value !is AuthState.Active && pending == null) credentials()
+                publishAccounts()
+                val closing = isOpen(account)
+                if (closing) reset()
+                if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
+                revoke?.let { (token, identifier) -> scope.launch { try { service.revoke(token, identifier) } catch (_: Exception) {} } }
                 Outcome.Success(Unit)
             } catch (_: Exception) { Outcome.Failed(Failure.Decryption) }
         }.also { if (it is Outcome.Success) forgetSavedMail(account) }
     }
+    private fun isOpen(account: AccountId) = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
     override suspend fun signOut(account: AccountId): Outcome<Unit> = withContext(Dispatchers.IO) {
         // Keep credentials on network failure so the user can retry server revocation.
-        mutex.withLock {
-            try {
+        val result: Outcome<Unit> = try {
+            val other = mutex.withLock { if (isOpen(account)) null else store.all().firstOrNull { it.user == account.value.value } }
+            if (other != null) service.revoke(other.token, pushIdentifier(other.user))
+            mutex.withLock {
                 val c = store.all().firstOrNull { it.user == account.value.value }
-                if (c != null) service.revoke(c.token)
+                if (c != null && c.token != other?.token) service.revoke(c.token, pushIdentifier(c.user))
                 store.remove(account.value.value)
-                if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
-                if (mutableState.value !is AuthState.Active && pending == null) credentials()
+                publishAccounts()
+                val closing = isOpen(account)
+                if (closing) reset()
+                if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
                 Outcome.Success(Unit)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { Outcome.Failed(when (authError(e)) {
-                AuthError.Offline -> Failure.Offline
-                AuthError.InvalidSoftwareVersion -> Failure.InvalidSoftwareVersion
-                else -> Failure.Protocol(0)
-            }) }
-        }.also { if (it is Outcome.Success) forgetSavedMail(account) }
+            }
+        } catch (e: CancellationException) { throw e
+        } catch (e: Exception) { Outcome.Failed(when (authError(e)) {
+            AuthError.Offline -> Failure.Offline
+            AuthError.InvalidSoftwareVersion -> Failure.InvalidSoftwareVersion
+            else -> Failure.Protocol(0)
+        }) }
+        if (result is Outcome.Success) forgetSavedMail(account)
+        result
     }
 }
 internal fun authError(e: Exception, code: Boolean = false): AuthError = when (e) {

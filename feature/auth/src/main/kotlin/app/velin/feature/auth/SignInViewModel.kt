@@ -30,12 +30,12 @@ class SignInViewModel(private val auth: AuthRepository) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     init {
-        // Like the official app, open the only saved account without a tap. Once per launch, and
-        // never over an error, so a failed resume leaves the user on this screen.
+        // Open the most recently used saved account without a tap. Once per process, so a sign-out in a
+        // new activity stays here, and never over an error, so a failed resume leaves the user on this screen.
         viewModelScope.launch {
             val first = auth.state.first { it !is AuthState.Credentials || !it.busy }
-            if (first is AuthState.Credentials && first.error == null) {
-                first.accounts.singleOrNull()?.let { auth.resume(it.id) }
+            if (auth.claimLaunchResume() && first is AuthState.Credentials && first.error == null) {
+                first.accounts.lastOrNull()?.let { auth.resume(it.id) }
             }
         }
     }

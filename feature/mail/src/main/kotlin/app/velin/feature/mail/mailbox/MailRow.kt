@@ -78,8 +78,9 @@ fun MailRow(
     selected: Boolean,
     selectionMode: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    actions: MailRowActions,
+    /** Null in lists without selection, such as search results. */
+    onLongClick: (() -> Unit)?,
+    actions: MailRowActions?,
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1),
     enabled: Boolean = true,
@@ -89,7 +90,7 @@ fun MailRow(
     val date = formatListDate(mail.receivedAt, timeFormatter)
     val description = mailDescription(mail, date)
     val archiveLabel = stringResource(R.string.action_archive)
-    val trashLabel = stringResource(if (actions.trashDeletes) R.string.action_delete_forever else R.string.action_trash)
+    val trashLabel = stringResource(if (actions?.trashDeletes == true) R.string.action_delete_forever else R.string.action_trash)
     val readLabel = stringResource(if (mail.unread) R.string.action_mark_read else R.string.action_mark_unread)
 
     val selectLabel = stringResource(if (selected && selectionMode) R.string.mailbox_deselect_mail else R.string.mailbox_select_mail)
@@ -98,7 +99,7 @@ fun MailRow(
         enabled = enabled,
         onClick = onClick,
         onLongClick = onLongClick,
-        onLongClickLabel = selectLabel,
+        onLongClickLabel = if (onLongClick != null) selectLabel else null,
         shapes = shapes,
         colors = ListItemDefaults.segmentedColors(
             containerColor = if (mail.unread) colors.surfaceContainerHigh else colors.surfaceContainerLow,
@@ -108,7 +109,7 @@ fun MailRow(
             .fillMaxWidth()
             .semantics {
                 contentDescription = description
-                if (enabled) customActions = listOf(
+                if (enabled && actions != null) customActions = listOf(
                     CustomAccessibilityAction(archiveLabel) { actions.onArchive(); true },
                     CustomAccessibilityAction(trashLabel) { actions.onTrash(); true },
                     CustomAccessibilityAction(readLabel) { actions.onToggleRead(); true },
@@ -117,8 +118,9 @@ fun MailRow(
         leadingContent = {
             Box(
                 Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .clickable(enabled = enabled, onClickLabel = selectLabel, role = Role.Button, onClick = onLongClick)
-                    .semantics { contentDescription = selectLabel },
+                    .then(if (onLongClick == null) Modifier else Modifier
+                        .clickable(enabled = enabled, onClickLabel = selectLabel, role = Role.Button, onClick = onLongClick)
+                        .semantics { contentDescription = selectLabel }),
                 contentAlignment = Alignment.Center,
             ) {
                 SelectableAvatar(mail = mail, selected = selected, selectionMode = selectionMode)

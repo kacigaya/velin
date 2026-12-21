@@ -35,9 +35,17 @@ class SdkMailReadSourceTest {
             failure?.let { throw it }
             return resolved
         }
-        override suspend fun sendDraft(id: ReadId) {
+        var sentOptions: WriteSend? = null
+        var cancelled: Pair<ReadId, ReadId?>? = null
+        override suspend fun sendDraft(id: ReadId, options: WriteSend): ReadId? {
             failure?.let { throw it }
             sent = id
+            sentOptions = options
+            return if (options.allowUndo) ReadId("jobs", "job") else null
+        }
+        override suspend fun cancelSend(mail: ReadId, sendJob: ReadId?) {
+            failure?.let { throw it }
+            cancelled = mail to sendJob
         }
         val saved = mutableListOf<WriteDraft>()
         var draftFailure: SdkFailure? = null
@@ -489,19 +497,36 @@ class SdkMailReadSourceTest {
         val source = source(reader)
         val id = DraftId(MailId(ReadId("mail", "draft").domain()))
         reader.failure = SdkException(SdkFailure.SendBlocked, reason = 1, recipientIndices = listOf(2))
-        assertEquals(Outcome.Failed(Failure.SendBlocked(SendBlockReason.KeyMismatch, listOf(2))), source.sendDraft(account, id))
+        assertEquals(Outcome.Failed(Failure.SendBlocked(SendBlockReason.KeyMismatch, listOf(2))), source.sendDraft(account, id, SendOptions()))
         assertNull(reader.sent)
-        for ((reason, expected) in listOf(1 to UnsupportedReason.ScheduledSend, 2 to UnsupportedReason.NonConfidentialSend,
+        for ((reason, expected) in listOf(2 to SendBlockReason.PasswordMissing, 3 to SendBlockReason.SharedMailbox)) {
+            reader.failure = SdkException(SdkFailure.SendBlocked, reason = reason, recipientIndices = listOf(0))
+            assertEquals(Outcome.Failed(Failure.SendBlocked(expected, listOf(0))), source.sendDraft(account, id, SendOptions()))
+        }
+        for ((reason, expected) in listOf(1 to UnsupportedReason.ScheduledSend,
             3 to UnsupportedReason.Attachments, 4 to UnsupportedReason.ReplyOrForward, 5 to UnsupportedReason.IdentityTrustStore,
-            6 to UnsupportedReason.ExternalRecipient, 7 to UnsupportedReason.CalendarMail,
-            8 to UnsupportedReason.CustomReplyTo)) {
+            7 to UnsupportedReason.CalendarMail, 8 to UnsupportedReason.CustomReplyTo)) {
             reader.failure = SdkException(SdkFailure.SendUnsupported, reason = reason)
-            assertEquals(Outcome.Failed(Failure.Unsupported.Operation(expected)), source.sendDraft(account, id))
+            assertEquals(Outcome.Failed(Failure.Unsupported.Operation(expected)), source.sendDraft(account, id, SendOptions()))
             assertNull(reader.sent)
         }
         reader.failure = null
-        assertEquals(Outcome.Success(Unit), source.sendDraft(account, id))
+        assertEquals(Outcome.Success(SendReceipt(id.value)), source.sendDraft(account, id, SendOptions()))
         assertEquals(ReadId("mail", "draft"), reader.sent)
+    }
+    @Test fun sendPassesPasswordsScheduleAndUndoAndCancelsTheJob() = runBlocking {
+        val reader = Reader()
+        val source = source(reader)
+        val id = DraftId(MailId(ReadId("mail", "draft").domain()))
+        val at = java.time.Instant.ofEpochMilli(1767261600000)
+        val receipt = source.sendDraft(account, id, SendOptions(mapOf("a@example.com" to "secret"), at, allowUndo = true))
+        assertEquals(Outcome.Success(SendReceipt(id.value, ReadId("jobs", "job").domain())), receipt)
+        assertEquals(mapOf("a@example.com" to "secret"), reader.sentOptions?.passwords)
+        assertEquals(1767261600000, reader.sentOptions?.sendAtMillis)
+        assertEquals(Outcome.Success(Unit), source.cancelSend(account, id.value, ReadId("jobs", "job").domain()))
+        assertEquals(ReadId("mail", "draft") to ReadId("jobs", "job"), reader.cancelled)
+        assertEquals(Outcome.Success(Unit), source.cancelSend(account, id.value, null))
+        assertEquals(ReadId("mail", "draft") to null, reader.cancelled)
     }
     private fun readMessage(id: ReadId) = ReadMessage(id, ReadAddress("from@example.invalid", "Sender"),
         emptyList(), emptyList(), emptyList(), emptyList(), "Subject", 1700000000000, true, true,

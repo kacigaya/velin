@@ -20,6 +20,8 @@ From the repo root:
 ./gradlew :app:assembleDebug --console=plain
 ```
 
+CI also runs the Rust overlay tests (`tools/backend/test-read-overlay.sh`) after the native SDK build.
+
 The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module>/build/reports/`.
 
 ## Layout
@@ -29,6 +31,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 - `core/domain/`: domain models and repository interfaces. Pure Kotlin.
 - `core/data/`: repository implementations, offline store, and credential store.
 - `core/network/`: HTTP transport and the event bus.
+- `core/notifications/`: SSE push connection, background jobs, and mail notifications.
 - `core/sdk/`: adapter for the native Tuta SDK AAR.
 - `core/html/`: HTML mail sanitizer (jsoup).
 - `feature/auth/`, `feature/mail/`: sign-in, and the mailbox, reader, and composer.

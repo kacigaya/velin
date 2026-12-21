@@ -16,6 +16,7 @@ import app.velin.core.domain.AccountId
 import app.velin.core.domain.Address
 import app.velin.core.domain.ElementId
 import app.velin.BuildConfig
+import app.velin.feature.mail.settings.MailSettingsPage
 import app.velin.settings.Appearance
 import app.velin.settings.UpdateStore
 import androidx.compose.runtime.getValue
@@ -106,6 +107,50 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun newMailNotificationsSwitchAndBlockedSummary() {
+        var enabled by mutableStateOf(true)
+        var blocked by mutableStateOf(false)
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
+                    notifications = enabled && !blocked, notificationsBlocked = blocked, onNotificationsChange = { enabled = it })
+            }
+        }
+        compose.onNodeWithText("Notify while Velin is in the background").assertIsDisplayed()
+        compose.onNodeWithText("New mail").performScrollTo().assertIsOn().performClick()
+        assertFalse(enabled)
+        compose.onNodeWithText("New mail").assertIsOff()
+        enabled = true
+        blocked = true
+        compose.onNodeWithText("Turned off in Android settings").assertIsDisplayed()
+        compose.onNodeWithText("New mail").assertIsOff()
+    }
+
+    @Test
+    fun mailGroupOpensEachMailSettingsPage() {
+        val opened = mutableListOf<MailSettingsPage>()
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {}, onMailSettings = { opened += it })
+            }
+        }
+        compose.onNodeWithText("Signature").performScrollTo().performClick()
+        compose.onNodeWithText("Sender addresses").performScrollTo().performClick()
+        compose.onNodeWithText("Inbox rules").performScrollTo().performClick()
+        assertEquals(listOf(MailSettingsPage.Signature, MailSettingsPage.Senders, MailSettingsPage.InboxRules), opened)
+    }
+
+    @Test
+    fun mailGroupIsHiddenWithoutSettings() {
+        compose.setContent {
+            KitTheme(VelinBrand, dynamicColor = false) {
+                SettingsScreen(account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Inbox rules").assertDoesNotExist()
+    }
+
+    @Test
     fun light() = capture(false)
 
     @Test
@@ -116,7 +161,7 @@ class SettingsScreenTest {
             KitTheme(VelinBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 SettingsScreen(
                     account, false, SnackbarHostState(), Appearance(), {}, {}, {}, {}, {}, {},
-                    UpdateStore(RuntimeEnvironment.getApplication()),
+                    UpdateStore(RuntimeEnvironment.getApplication()), notifications = true, onMailSettings = {},
                 )
             }
         }

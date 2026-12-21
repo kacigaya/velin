@@ -73,7 +73,9 @@ data class Draft(val id: DraftId?, val sender: SenderAlias, val to: List<Recipie
     val htmlBody: String? = null, val response: DraftResponse? = null,
     /** Local-only fingerprint rejections. Never sent to the mail server. */
     val rejectedRecipients: Set<String> = emptySet(),
-    val newAttachments: List<NewAttachment> = emptyList())
+    val newAttachments: List<NewAttachment> = emptyList(),
+    /** Local-only key of the composer that wrote the draft, see [MailRepository.draftForKey]. Never sent to the mail server. */
+    val localKey: String? = null)
 class NewAttachment(val name: String, val mimeType: String, val bytes: ByteArray)
 const val MAX_ATTACHMENTS_BYTES = 25L * 1024 * 1024
 data class SavedDraft(val id: DraftId, val attachments: List<Attachment>)
@@ -82,8 +84,16 @@ enum class ResponseKind { Reply, ReplyAll, Forward }
 data class DraftResponse(val previous: MailId, val kind: ResponseKind)
 data class MailPage(val mails: List<MailSummary>, val next: PageCursor?)
 enum class RecipientResolutionReason { InvalidAddress, KeyMismatch, RateLimited, InvalidKeyData, TrustStorageUnavailable }
-enum class UnsupportedReason { Unspecified, ScheduledSend, NonConfidentialSend, Attachments, ReplyOrForward, IdentityTrustStore, ExternalRecipient, CalendarMail, CustomReplyTo }
-enum class SendBlockReason { RecipientNotFound, KeyMismatch }
+enum class UnsupportedReason { Unspecified, ScheduledSend, Attachments, ReplyOrForward, IdentityTrustStore, CalendarMail, CustomReplyTo }
+/** [PasswordMissing]: confidential mail to an address without Tuta keys needs a password. [SharedMailbox]: a shared mailbox cannot send it. */
+enum class SendBlockReason { RecipientNotFound, KeyMismatch, PasswordMissing, SharedMailbox }
+/**
+ * [externalPasswords] maps each address without Tuta keys to the password that opens confidential mail. Kept in memory only.
+ * [sendAt] schedules the mail. With [allowUndo] the server holds the mail for a few seconds, see [SendReceipt.sendJob].
+ */
+class SendOptions(val externalPasswords: Map<String, String> = emptyMap(), val sendAt: Instant? = null, val allowUndo: Boolean = false)
+/** [sendJob] is set while the server still holds the mail for undo. */
+data class SendReceipt(val mail: MailId, val sendJob: EntityId? = null)
 sealed interface Failure {
     data object Offline : Failure
     /** The local send block could not be saved. Retry with this ID. [saved] is set when the server saved the draft. */

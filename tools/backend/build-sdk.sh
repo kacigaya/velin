@@ -23,6 +23,10 @@ python3 "$root/tools/backend/overlay/recipient_source.py" "$out/source"
 python3 "$root/tools/backend/overlay/sender_source.py" "$out/source"
 python3 "$root/tools/backend/overlay/patch_source.py" "$out/source"
 python3 "$root/tools/backend/overlay/attachment_source.py" "$out/source"
+python3 "$root/tools/backend/overlay/contacts_source.py" "$out/source"
+python3 "$root/tools/backend/overlay/external_source.py" "$out/source"
+python3 "$root/tools/backend/overlay/push_source.py" "$out/source"
+python3 "$root/tools/backend/overlay/settings_source.py" "$out/source"
 if [[ ! -f "$out/ndk.zip" ]]; then
   curl -fL --retry 3 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o "$out/ndk.zip"
 fi

@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
+    implementation(project(":core:notifications"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:mail"))
     implementation(libs.kit.ui)

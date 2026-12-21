@@ -20,15 +20,14 @@ The official Android app is a WebView shell around the TypeScript client. Its na
 | `:app` | UI | Activity, theme root, navigation, adaptive shell, DI wiring. |
 | `:core:designsystem` | UI | `VelinBrand` for kit's `KitTheme`, icons, the sender avatar, back-gesture progress. |
 | `:feature:auth` | UI | Sign-in, two-step verification, saved accounts. |
-| `:feature:mail` | UI | Mailbox list, folder pane, conversation reader, composer, ViewModels. |
+| `:feature:mail` | UI | Mailbox list, folder pane, account switcher, conversation reader, composer, search, mail settings, ViewModels. |
 | `:core:domain` | Backend | Domain models and repository interfaces. Pure Kotlin. |
 | `:core:sdk` | Backend | Pinned Rust SDK AAR, Velin binding extensions, typed adapter. |
 | `:core:network` | Backend | HTTP, required headers, WebSocket event bus, protocol errors. |
-| `:core:database` | Backend | Planned for M8: SQLCipher with a search index. Until then, `:core:data` keeps one encrypted file per account with sync cursors ([M4-SYNC.md](backend/M4-SYNC.md)). |
-| `:core:data` | Backend | Repository implementations, mail workflows, offline reconciliation, search. |
-| `:core:notifications` | Backend | Planned for M7: SSE connection, background lifecycle, notification data. |
+| `:core:data` | Backend | Repository implementations, mail workflows, offline reconciliation, search, mail settings. It keeps one encrypted file per account with sync cursors ([M4-SYNC.md](backend/M4-SYNC.md)). The owner chose this store over SQLCipher; see [M8-SEARCH-CONTACTS.md](backend/M8-SEARCH-CONTACTS.md). |
+| `:core:notifications` | Backend | SSE push connection, background jobs, mail notifications and their actions ([M7-NOTIFICATIONS.md](backend/M7-NOTIFICATIONS.md)). |
 
-Dependency direction: `feature → domain ← data → (sdk, network, database)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces.
+Dependency direction: `feature → domain ← data → (sdk, network, html)`. Feature modules never depend on data modules. `:app` wires implementations to interfaces.
 
 ## Ownership rule
 

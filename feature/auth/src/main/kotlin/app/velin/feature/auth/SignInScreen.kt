@@ -108,8 +108,14 @@ sealed interface SignInEvent {
 
 private enum class SignInPage { Accounts, Email, Password, Verification }
 
+/** With [onCancel], the address step offers back, for adding an account while another one is open. */
 @Composable
-fun SignInScreen(state: SignInUiState, onEvent: (SignInEvent) -> Unit, modifier: Modifier = Modifier) {
+fun SignInScreen(
+    state: SignInUiState,
+    onEvent: (SignInEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
+) {
     val address = rememberTextFieldState()
     var showEmail by rememberSaveable { mutableStateOf(false) }
     var confirmedAddress by rememberSaveable { mutableStateOf<String?>(null) }
@@ -127,14 +133,16 @@ fun SignInScreen(state: SignInUiState, onEvent: (SignInEvent) -> Unit, modifier:
     }
     val canGoBack = when (page) {
         SignInPage.Accounts -> false
-        SignInPage.Email -> accounts.isNotEmpty()
+        SignInPage.Email -> accounts.isNotEmpty() || onCancel != null
         SignInPage.Password -> true
         SignInPage.Verification -> true
     }
     val back: () -> Unit = {
         when (page) {
             SignInPage.Accounts -> Unit
-            SignInPage.Email -> if (!state.busy) showEmail = false
+            SignInPage.Email -> if (!state.busy) {
+                if (accounts.isNotEmpty()) showEmail = false else onCancel?.invoke()
+            }
             SignInPage.Password -> if (!state.busy) confirmedAddress = null
             SignInPage.Verification -> onEvent(SignInEvent.CancelSecondFactor)
         }

@@ -12,6 +12,13 @@
     <string name="folders_labels">Labels</string>
     <string name="settings">Settings</string>
 
+    <!-- Accounts -->
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_switch">Switch account</string>
+    <string name="accounts_current">Open now</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_sign_out">Sign out of %1$s</string>
+
     <!-- Mailbox -->
     <string name="mailbox_open_folders">Open folders</string>
     <string name="mailbox_compose">Compose</string>
@@ -93,6 +100,13 @@
     <string name="composer_attachment_unreadable">Could not read the file</string>
     <string name="composer_send_options">More send options</string>
     <string name="composer_send_later">Send later</string>
+    <string name="composer_scheduled">Mail scheduled</string>
+    <string name="composer_schedule_next">Next</string>
+    <string name="composer_schedule_back">Back</string>
+    <string name="composer_schedule_cancel">Cancel</string>
+    <string name="composer_schedule_action">Schedule</string>
+    <string name="composer_schedule_too_soon">Pick a time at least 2 minutes from now.</string>
+    <string name="composer_schedule_too_late">Pick a time within the next 31 days.</string>
     <string name="composer_discard">Discard draft</string>
     <string name="composer_from">From</string>
     <string name="composer_to">To</string>
@@ -108,6 +122,9 @@
     <string name="composer_external_password_help">This address is not a Tuta address. Share the password another way, not by mail.</string>
     <string name="composer_show_password">Show password</string>
     <string name="composer_password_for">Password for %1$s</string>
+    <string name="composer_weak_password_title">Weak password</string>
+    <string name="composer_weak_password_message">At least one of the entered passwords is not secure enough. Send the mail anyway?</string>
+    <string name="composer_weak_password_send">Send anyway</string>
     <string name="composer_resolving">Checking address</string>
     <string name="composer_key_changed">Encryption key changed</string>
 
@@ -135,8 +152,8 @@
     <string name="composer_error_rate_limited">Too many address checks. Try again in a few minutes.</string>
     <string name="composer_error_trust_storage">Could not read the saved encryption keys on this device.</string>
     <string name="composer_error_lookup">Could not check a recipient address.</string>
-    <string name="composer_error_external">Sending to addresses outside Tuta is not available yet.</string>
-    <string name="composer_error_not_confidential">Sending without end-to-end encryption is not available yet.</string>
+    <string name="composer_error_password_missing">Enter a password for each recipient outside Tuta.</string>
+    <string name="composer_error_shared_mailbox">A shared mailbox cannot send encrypted mail outside Tuta. Turn off encryption to send.</string>
     <string name="composer_error_attachments">A mail can have up to 100 files.</string>
 
     <!-- Pickers and undo -->
@@ -192,4 +209,33 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_apply">Apply</string>
     <string name="action_cancel_send">Cancel send</string>
+    <string name="search_open">Search mail</string>
+    <string name="search_hint">Search saved mail</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
+    <string name="search_searching">Searching</string>
+    <string name="search_start_title">Search saved mail</string>
+    <string name="search_start_body">Search subjects, names, addresses and the text of opened mail. Search works offline.</string>
+    <string name="search_empty_title">No matches</string>
+    <string name="search_empty_body">No saved mail matches. Load older mail to search further back.</string>
+    <string name="search_failed">Search failed. Try again.</string>
+    <string name="search_load_older">Load older mail</string>
+    <string name="search_loading_older">Loading older mail</string>
+    <string name="search_load_older_failed">Older mail could not load. Check the connection.</string>
+    <plurals name="search_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="search_coverage_all">
+        <item quantity="one">Searches all %d saved mail.</item>
+        <item quantity="other">Searches all %d saved mails.</item>
+    </plurals>
+    <plurals name="search_coverage_since">
+        <item quantity="one">Searches %1$d saved mail. All mail since %2$s is saved.</item>
+        <item quantity="other">Searches %1$d saved mails. All mail since %2$s is saved.</item>
+    </plurals>
+    <plurals name="search_coverage_missing">
+        <item quantity="one">Searches %d saved mail. Some folders are not saved yet.</item>
+        <item quantity="other">Searches %d saved mails. Some folders are not saved yet.</item>
+    </plurals>
 </resources>

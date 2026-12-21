@@ -120,3 +120,25 @@ list IDs are random. Rust checks their length, not their bytes.
 must read it back with the new `replyType` and the old subject. The AEAD
 cases use a 32-byte KDF nonce on the mail, so they do not cover the
 `UpdateKdfNonceService` call. A Rust mock test covers that request.
+
+## M6d external send vectors
+
+`externals.json` runs the release's own `MailFacade.sendDraft` offline, with
+`addRecipientKeyData`, `createExternalUser` and `isTutaCryptMail` unchanged.
+Stubs answer only the network and key loads: no ExternalUserReference exists,
+the TutanotaProperties root says `sendPlaintextOnly: false`, the internal
+recipient's RSA key data is fixed bytes, and the service executor maps each
+request through the release `InstancePipeline` and records its wire JSON.
+Aggregate IDs use a second test randomizer, `<seed>-ids`, so the main stream
+matches Rust, whose service executor draws IDs separately.
+
+Three cases: a confidential mail to one Tuta and one new external address
+with a schedule and undo, the same with legacy 128-bit user and mail group
+keys, and a non-confidential mail. Each has one attachment. Node supplies
+Argon2id with the release parameters from `Argon2id.ts`, because the release
+WASM is not built here. `MailFacade` keeps the unbuilt Ed25519 import alive;
+the runner replaces only that module with functions that throw if called.
+Rust replays each case through `velin_send_draft` with the same random stream
+and checks the ExternalUserService and SendDraftService wire bytes.
+These fixtures do not cover an existing external user or a key-rotated
+external group; Rust mock tests cover those key paths.

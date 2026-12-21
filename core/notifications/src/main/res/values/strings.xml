@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_name">New mail</string>
+    <string name="push_channel_description">One notification for each new mail</string>
+    <string name="push_new_mail">New mail</string>
+    <string name="push_no_subject">(No subject)</string>
+    <string name="push_action_read">Mark as read</string>
+    <string name="push_action_archive">Archive</string>
+    <string name="push_action_trash">Move to trash</string>
+</resources>

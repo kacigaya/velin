@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -82,6 +83,17 @@ class ConversationViewModelTest {
     }
 
     private fun mailId(id: String) = MailId(eid("mails", id))
+
+    @Test
+    fun cancellingAScheduledSendStopsItAndCloses() = runTest {
+        val vm = viewModel()
+        val effects = mutableListOf<ConversationEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.effects.collect { effects += it } }
+        vm.onEvent(ConversationEvent.CancelScheduledSend("mails/m1"))
+        runCurrent()
+        assertEquals(listOf(mailId("m1") to null), repo.cancelled)
+        assertEquals(listOf(ConversationEffect.Close), effects)
+    }
 
     // MailReportDialog.ts: Spam asks first; only consent sends the mails to Tuta. Dismissing still moves.
     @Test
