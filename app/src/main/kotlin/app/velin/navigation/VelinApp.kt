@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -73,6 +74,11 @@ import app.kit.ui.StatusMessage
 import app.velin.core.designsystem.icon.VelinIcons
 import app.velin.core.designsystem.motion.backGestureProgress
 import app.velin.core.domain.Account
+import app.velin.core.domain.AccountId
+import app.velin.core.domain.ElementId
+import app.velin.core.notifications.OpenMail
+import app.velin.feature.mail.mailbox.AccountSheet
+import kotlinx.coroutines.CoroutineScope
 import app.velin.core.domain.AuthRepository
 import app.velin.core.domain.AuthState
 import app.velin.core.domain.MailRepository
@@ -139,19 +145,45 @@ fun VelinApp(
     push: PushNotifications? = null,
 ) {
     val authState by graph.auth.state.collectAsStateWithLifecycle(initialValue = null)
+    val accounts by graph.auth.accounts.collectAsStateWithLifecycle(initialValue = null)
     val mailbox = graph.mailbox
     val mail = graph.mail
-    when (val state = authState) {
-        null -> Unit // First emission is immediate; nothing to draw before it.
-        is AuthState.Active -> if (mailbox != null && mail != null) {
-            MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings)
-        } else {
-            SignedInWithoutMail(state.account, graph.auth)
+    // Outlives MailApp: switching and sign-out end the open account, and with it MailApp's own scope.
+    val appScope = rememberCoroutineScope()
+    var addingAccount by rememberSaveable { mutableStateOf(false) }
+    val active = (authState as? AuthState.Active)?.account
+    LaunchedEffect(active == null) { if (active == null) addingAccount = false }
+    val openRequest = push?.openRequests?.collectAsStateWithLifecycle()?.value
+    var switchedFor by remember { mutableStateOf<OpenMail?>(null) }
+    LaunchedEffect(openRequest, active, accounts) {
+        val request = openRequest ?: return@LaunchedEffect
+        val current = active ?: return@LaunchedEffect
+        val saved = accounts ?: return@LaunchedEffect
+        if (request.account == current.id.value.value) { switchedFor = null; return@LaunchedEffect }
+        if (switchedFor == request || saved.none { it.id.value.value == request.account }) { push?.opened(); return@LaunchedEffect }
+        switchedFor = request
+        appScope.launch { graph.auth.resume(AccountId(ElementId(request.account))) }
+    }
+    val state = authState
+    when {
+        state == null -> Unit // First emission is immediate; nothing to draw before it.
+        state is AuthState.Active && !addingAccount -> key(state.account.id) {
+            if (mailbox != null && mail != null) {
+                MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
+                    accounts.orEmpty(), appScope, onAddAccount = { addingAccount = true })
+            } else {
+                SignedInWithoutMail(state.account, graph.auth)
+            }
         }
+        // One call site for both, so an add-account sign-in keeps its typed address when the open account closes.
         else -> {
             val viewModel = viewModel { SignInViewModel(graph.auth) }
             val uiState by viewModel.state.collectAsStateWithLifecycle()
-            SignInScreen(uiState, viewModel::onEvent)
+            SignInScreen(uiState, viewModel::onEvent, onCancel = if (state is AuthState.Active) {
+                { addingAccount = false }
+            } else {
+                null
+            })
         }
     }
 }
@@ -168,6 +200,9 @@ private fun MailApp(
     updates: UpdateStore?,
     push: PushNotifications?,
     settings: SettingsRepository? = null,
+    accounts: List<Account> = listOf(account),
+    appScope: CoroutineScope = rememberCoroutineScope(),
+    onAddAccount: () -> Unit = {},
 ) {
     LaunchedEffect(updates) { updates?.checkAtLaunch() }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -220,6 +255,14 @@ private fun MailApp(
     var deleteRequest by remember { mutableStateOf<Set<String>?>(null) }
     var spamReportRequest by remember { mutableStateOf<Set<String>?>(null) }
     var signingOut by remember { mutableStateOf(false) }
+    var showAccounts by remember { mutableStateOf(false) }
+    var signOutRequest by remember { mutableStateOf<Account?>(null) }
+    val openAccounts: () -> Unit = openAccounts@{
+        if (backStack.lastOrNull() is ComposerRoute) return@openAccounts
+        showAccounts = true
+        foldersExpanded = false
+        scope.launch { drawerState.close() }
+    }
     val tooManyLabels = stringResource(MailR.string.too_many_labels)
     val mailSent = stringResource(MailR.string.composer_sent)
     val mailScheduled = stringResource(MailR.string.composer_scheduled)
@@ -284,8 +327,7 @@ private fun MailApp(
                     backStack.removeAll { it is ConversationRoute || it == SearchRoute }
                     backStack.add(SearchRoute)
                 }
-                // Account switching lands with its milestone.
-                MailboxEffect.OpenAccount -> scope.launch { snackbar.showSnackbar(notAvailable) }
+                MailboxEffect.OpenAccount -> if (backStack.lastOrNull() !is ComposerRoute) showAccounts = true
             }
         }
     }
@@ -328,6 +370,36 @@ private fun MailApp(
                 mailboxViewModel.moveToFolder(ids, folder.id)
             },
             onDismiss = { moveRequest = null },
+        )
+    }
+
+    if (showAccounts) {
+        AccountSheet(
+            current = account.toUi(),
+            others = accounts.filter { it.id != account.id }.sortedBy { it.address.address }.map { it.toUi() },
+            onSwitch = { picked ->
+                showAccounts = false
+                appScope.launch { auth.resume(AccountId(ElementId(picked.id))) }
+            },
+            onAdd = {
+                showAccounts = false
+                onAddAccount()
+            },
+            onSignOut = { picked ->
+                showAccounts = false
+                signOutRequest = accounts.firstOrNull { it.id.value.value == picked.id }
+            },
+            onDismiss = { showAccounts = false },
+        )
+    }
+    signOutRequest?.let { other ->
+        SignOutAccountDialog(
+            address = other.address.address,
+            onConfirm = {
+                signOutRequest = null
+                appScope.launch { if (auth.signOut(other.id) is Outcome.Failed) snackbar.showSnackbar(actionFailed) }
+            },
+            onDismiss = { signOutRequest = null },
         )
     }
 
@@ -379,6 +451,7 @@ private fun MailApp(
                     scope.launch { drawerState.close() }
                 },
                 showAccount = showAccount,
+                onAccountClick = openAccounts,
                 windowInsets = WindowInsets.safeDrawing.only(
                     if (showAccount) WindowInsetsSides.Vertical else WindowInsetsSides.Bottom,
                 ),
@@ -432,7 +505,7 @@ private fun MailApp(
                     )
                 }
                 entry<ConversationRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
-                    val viewModel = viewModel(key = route.conversationId) {
+                    val viewModel = viewModel(key = "${account.id.value.value}-${route.conversationId}") {
                         ConversationViewModel(account, route.conversationId, mailbox, mail)
                     }
                     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -526,7 +599,7 @@ private fun MailApp(
                         else -> emptyMap()
                     }
                 }) { route ->
-                    val viewModel = viewModel(key = "composer-${route.draftId}-${route.respondTo}-${route.kind}") {
+                    val viewModel = viewModel(key = "composer-${account.id.value.value}-${route.draftId}-${route.respondTo}-${route.kind}") {
                         ComposerViewModel(account, mailbox, mail, route.draftId, route.respondTo, route.kind ?: ResponseKind.Reply,
                             createSavedStateHandle())
                     }
@@ -623,11 +696,12 @@ private fun MailApp(
                         updates = updates,
                         onBack = { backStack.removeLastOrNull() },
                         onAbout = { if (backStack.lastOrNull() == SettingsRoute) backStack.add(AboutRoute) },
+                        onAccounts = openAccounts,
                         onMailSettings = settings?.let { { page: MailSettingsPage -> if (backStack.lastOrNull() == SettingsRoute) backStack.add(MailSettingsRoute(page)) } },
                         onDisplaySettings = { openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS) },
                         onAccessibilitySettings = { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
                         onSignOut = {
-                            if (!signingOut) scope.launch {
+                            if (!signingOut) appScope.launch {
                                 signingOut = true
                                 try {
                                     if (auth.signOut(account.id) is Outcome.Failed) snackbar.showSnackbar(actionFailed)
@@ -640,7 +714,7 @@ private fun MailApp(
                 }
                 entry<MailSettingsRoute> { route ->
                     if (settings != null) {
-                        val viewModel = viewModel(key = "mail-settings") { MailSettingsViewModel(account, settings, mailbox) }
+                        val viewModel = viewModel(key = "mail-settings-${account.id.value.value}") { MailSettingsViewModel(account, settings, mailbox) }
                         val state by viewModel.state.collectAsStateWithLifecycle()
                         val saved = stringResource(MailR.string.mail_settings_saved)
                         val saveFailed = stringResource(MailR.string.mail_settings_save_failed)

@@ -84,6 +84,7 @@ internal fun SettingsScreen(
     notificationsBlocked: Boolean = false,
     onNotificationsChange: (Boolean) -> Unit = {},
     onMailSettings: ((MailSettingsPage) -> Unit)? = null,
+    onAccounts: (() -> Unit)? = null,
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -133,6 +134,17 @@ internal fun SettingsScreen(
                                 if (account.address.name.isNotBlank()) Text(account.address.address, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                    }
+                }
+                if (onAccounts != null) item {
+                    SettingsGroup {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_accounts),
+                            summary = stringResource(R.string.settings_accounts_summary),
+                            icon = painterResource(VelinIcons.Contacts),
+                            trailing = { ForwardIcon() },
+                            onClick = onAccounts,
+                        )
                     }
                 }
                 item {

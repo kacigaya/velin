@@ -85,4 +85,7 @@
     <string name="settings_sign_out_title">Sign out?</string>
     <string name="settings_sign_out_body">You will need to sign in again to use this account.</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_accounts_summary">Switch, add, or sign out of accounts</string>
+    <string name="accounts_sign_out_body">You will need to sign in again to use %1$s. Its saved mail and notifications on this device are removed.</string>
 </resources>
