@@ -30,21 +30,21 @@ class UndoSendsTest {
     fun marksOnceWhenTheWindowFromTheSendEnds() = runTest {
         val sends = undoSends()
         advanceTimeBy(4_000)
-        assertEquals("a late start keeps the window from the send", Duration.ofSeconds(6), sends.start(testAccount, repo, undo))
+        assertEquals("a late start keeps the window from the send", Duration.ofSeconds(6), sends.start(testAccount.id, repo, undo))
         advanceTimeBy(5_999); runCurrent()
         assertEquals(emptyList<MailId>(), repo.markCalls)
         advanceTimeBy(2); runCurrent()
         assertEquals(listOf(sent), repo.markCalls)
-        assertNull("no undo after the window", sends.undo(testAccount, repo, undo))
+        assertNull("no undo after the window", sends.undo(testAccount.id, repo, undo))
         assertEquals(emptyList<Any>(), repo.cancelled)
     }
 
     @Test
     fun undoInTheWindowCancelsAndNeverMarks() = runTest {
         val sends = undoSends()
-        sends.start(testAccount, repo, undo)
+        sends.start(testAccount.id, repo, undo)
         advanceTimeBy(3_000)
-        assertEquals(Outcome.Success(Unit), sends.undo(testAccount, repo, undo)!!.await())
+        assertEquals(Outcome.Success(Unit), sends.undo(testAccount.id, repo, undo)!!.await())
         assertEquals(listOf(sent to undo.receipt.sendJob), repo.cancelled)
         advanceTimeBy(20_000); runCurrent()
         assertEquals(emptyList<MailId>(), repo.markCalls)
@@ -54,8 +54,8 @@ class UndoSendsTest {
     fun failedCancelMarksAtOnceBecauseTheMailWasSent() = runTest {
         repo.cancelOutcome = Outcome.Failed(Failure.Offline)
         val sends = undoSends()
-        sends.start(testAccount, repo, undo)
-        assertEquals(Outcome.Failed(Failure.Offline), sends.undo(testAccount, repo, undo)!!.await())
+        sends.start(testAccount.id, repo, undo)
+        assertEquals(Outcome.Failed(Failure.Offline), sends.undo(testAccount.id, repo, undo)!!.await())
         assertEquals(listOf(sent), repo.markCalls)
         advanceTimeBy(20_000); runCurrent()
         assertEquals(listOf(sent), repo.markCalls)
