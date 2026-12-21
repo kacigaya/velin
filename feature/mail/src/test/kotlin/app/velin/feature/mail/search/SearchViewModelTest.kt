@@ -1,5 +1,6 @@
 package app.velin.feature.mail.search
 
+import androidx.lifecycle.SavedStateHandle
 import app.velin.core.domain.Failure
 import app.velin.core.domain.Outcome
 import app.velin.core.domain.SearchCoverage
@@ -34,7 +35,7 @@ class SearchViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = SearchViewModel(testAccount, repo).also { vm ->
+    private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = SearchViewModel(testAccount, repo, saved).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     }
 
@@ -52,6 +53,15 @@ class SearchViewModelTest {
         assertEquals(listOf(hit.toUi()), vm.state.value.results)
         assertFalse(vm.state.value.searching)
         assertEquals("invoice ", vm.state.value.query)
+    }
+
+    @Test fun queryOutlivesProcessDeath() = runTest {
+        val saved = SavedStateHandle()
+        SearchViewModel(testAccount, repo, saved).onEvent(SearchEvent.QueryChanged("invoice"))
+        val restored = viewModel(SavedStateHandle(mapOf("query" to saved.get<String>("query"))))
+        advanceTimeBy(300); runCurrent()
+        assertEquals("invoice", restored.state.value.query)
+        assertEquals(listOf("invoice"), repo.searches)
     }
 
     @Test fun blankQueryDoesNotSearchAndFailureShows() = runTest {

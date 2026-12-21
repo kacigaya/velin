@@ -484,7 +484,7 @@ private fun MailApp(
                     )
                 }
                 entry<SearchRoute>(metadata = mailListPane) {
-                    val viewModel = viewModel(key = "search-${account.id.value.value}") { SearchViewModel(account, mail) }
+                    val viewModel = viewModel(key = "search-${account.id.value.value}") { SearchViewModel(account, mail, createSavedStateHandle()) }
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     LaunchedEffect(viewModel) {
                         viewModel.effects.collect { effect ->

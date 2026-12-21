@@ -106,7 +106,8 @@ are kept. `OfflineState.contacts` saves them in the encrypted offline file. File
 
 The mailbox top bar has a search button. Search opens as a list pane (`SearchRoute`):
 
-1. A search field with back and clear buttons. Typing waits 250 ms before it searches.
+1. A search field with back and clear buttons. Typing waits 250 ms before it searches. The query is kept in the saved
+   state, so it survives process death.
 2. The coverage line, with a "Load older mail" button while coverage is not complete. The line is a polite live region.
 3. Results use the mail row without selection or swipe actions. A result count is a polite live region.
 4. Start, searching, no match and failure states use the kit status views.
@@ -120,7 +121,7 @@ The mailbox top bar has a search button. Search opens as a list pane (`SearchRou
   that keeps the cursor, a cancelled contact load, batches without contact events, a folder past 200 mails, and a failed
   first folder load.
 - `OfflineStoreTest`: contacts round trip, and old files load without contacts.
-- `SearchViewModelTest`: debounce, blank queries, failure, open, coverage and older mail.
+- `SearchViewModelTest`: debounce, blank queries, failure, open, coverage, older mail and the saved query.
 - `SearchScreenshotTest`: results, start, no match with loading, and a narrow phone.
 - Rust: `velin_contacts_keep_addresses_and_skip_failed_decryption`.
 

@@ -1,5 +1,6 @@
 package app.velin.feature.mail.search
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.velin.core.domain.Account
@@ -40,8 +41,12 @@ private sealed interface SearchRun {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class SearchViewModel(private val account: Account, private val mail: MailRepository) : ViewModel() {
-    private val query = MutableStateFlow("")
+class SearchViewModel(
+    private val account: Account,
+    private val mail: MailRepository,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+) : ViewModel() {
+    private val query = savedState.getStateFlow(QUERY_KEY, "")
     private val openMailId = MutableStateFlow<String?>(null)
     private val loadingOlder = MutableStateFlow(false)
     private val effectChannel = Channel<SearchEffect>(Channel.BUFFERED)
@@ -69,7 +74,7 @@ class SearchViewModel(private val account: Account, private val mail: MailReposi
 
     fun onEvent(event: SearchEvent) {
         when (event) {
-            is SearchEvent.QueryChanged -> query.value = event.query
+            is SearchEvent.QueryChanged -> savedState[QUERY_KEY] = event.query
             is SearchEvent.Open -> {
                 openMailId.value = event.mail.id
                 effectChannel.trySend(SearchEffect.OpenConversation(event.mail.conversationId))
@@ -89,5 +94,6 @@ class SearchViewModel(private val account: Account, private val mail: MailReposi
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val DEBOUNCE_MS = 250L
+        const val QUERY_KEY = "query"
     }
 }
