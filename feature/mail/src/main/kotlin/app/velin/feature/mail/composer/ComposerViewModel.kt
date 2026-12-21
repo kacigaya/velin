@@ -76,8 +76,8 @@ sealed interface ComposerEffect {
 
 private class PendingFile(val id: String, val file: NewAttachment)
 
-/** An undoable send: cancel [receipt] to stop it, then reopen the draft [draftId] (UI id). */
-data class UndoSend(val receipt: SendReceipt, val draftId: String)
+/** An undoable send at [sentAt]: cancel [receipt] to stop it, then reopen the draft [draftId] (UI id). See [UndoSends]. */
+data class UndoSend(val receipt: SendReceipt, val draftId: String, val sentAt: Instant)
 
 /**
  * Composer state and draft lifecycle. The draft autosaves [AUTOSAVE_DELAY_MS] after the last
@@ -462,7 +462,7 @@ class ComposerViewModel(
                     // previous mail only after the undo time, as upstream does.
                     if (receipt.sendJob == null) mail.markResponded(account.id, receipt.mail)
                     savedState.remove<String>(DRAFT_KEY)
-                    val undo = receipt.takeIf { it.sendJob != null }?.let { UndoSend(it, it.mail.value.toUiId()) }
+                    val undo = receipt.takeIf { it.sendJob != null }?.let { UndoSend(it, it.mail.value.toUiId(), clock()) }
                     effectChannel.send(ComposerEffect.Sent(undo, scheduled = sendAt != null))
                     effectChannel.send(ComposerEffect.Close)
                 }

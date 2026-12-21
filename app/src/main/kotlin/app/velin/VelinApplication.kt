@@ -11,6 +11,7 @@ import app.velin.core.domain.SettingsRepository
 import app.velin.navigation.AppGraph
 import app.velin.settings.AppearanceStore
 import app.velin.settings.UpdateStore
+import kotlinx.coroutines.MainScope
 
 /** Owns the single backend instance for the process. */
 class VelinApplication : Application(), AppGraph, PushHost {
@@ -20,6 +21,7 @@ class VelinApplication : Application(), AppGraph, PushHost {
     override val mailbox: MailboxRepository get() = backend.mailbox
     override val mail: MailRepository get() = backend.mail
     override val settings: SettingsRepository get() = backend.settings
+    override val scope = MainScope()
     val appearance by lazy { AppearanceStore(this) }
     val updates by lazy { UpdateStore(this) }
 }

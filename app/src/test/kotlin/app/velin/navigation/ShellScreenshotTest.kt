@@ -152,12 +152,14 @@ class ShellScreenshotTest {
         override val auth = FakeGraph.auth
         override val mailbox: MailboxRepository? = null
         override val mail: MailRepository? = null
+        override val scope = FakeGraph.scope
     })
 }
 
 private fun id(list: String, element: String) = EntityId(ListId(list), ElementId(element))
 
 internal object FakeGraph : AppGraph {
+    override val scope = kotlinx.coroutines.MainScope()
     private val account = Account(AccountId(ElementId("u1")), Address("alex@tuta.com", "Alex Martin"))
     private val now = Instant.now().truncatedTo(ChronoUnit.HOURS)
     private val folders = listOf(

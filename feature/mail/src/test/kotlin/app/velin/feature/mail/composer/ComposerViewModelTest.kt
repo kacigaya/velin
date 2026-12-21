@@ -512,7 +512,7 @@ class ComposerViewModelTest {
         assertEquals(null, options.sendAt)
         assertTrue(repo.savedDrafts.last().confidential)
         val sent = vm.effects.first() as ComposerEffect.Sent
-        assertEquals(UndoSend(SendReceipt(MailId(eid("drafts", "d1")), job), "drafts/d1"), sent.undo)
+        assertEquals(UndoSend(SendReceipt(MailId(eid("drafts", "d1")), job), "drafts/d1", now), sent.undo)
         assertFalse(sent.scheduled)
     }
 

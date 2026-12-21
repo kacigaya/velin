@@ -156,12 +156,16 @@ internal class FakeMailRepo : MailRepository {
     val cancelled = mutableListOf<Pair<MailId, app.velin.core.domain.EntityId?>>()
     override suspend fun cancelSend(account: AccountId, mail: MailId, sendJob: app.velin.core.domain.EntityId?): Outcome<Unit> {
         cancelled += mail to sendJob
-        return Outcome.Success(Unit)
+        return cancelOutcome
     }
+    var cancelOutcome: Outcome<Unit> = Outcome.Success(Unit)
     val responded = mutableListOf<MailId>()
+    /** Every mark, also for mail that answers nothing. */
+    val markCalls = mutableListOf<MailId>()
     var respondGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun markResponded(account: AccountId, sent: MailId): Outcome<Unit> {
         respondGate?.await()
+        markCalls += sent
         if (sent in responseDrafts) responded += sent
         return Outcome.Success(Unit)
     }

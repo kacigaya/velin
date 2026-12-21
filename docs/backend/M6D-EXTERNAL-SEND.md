@@ -91,10 +91,14 @@ bytes are the same.
    default is tomorrow at 08:00. The view model refuses a time less than
    2 minutes or more than 31 days ahead (`SendMailModel.ts:944`) and the
    dialog says why. A scheduled send shows "Mail scheduled".
-2. After an undoable send the app shows "Mail sent" with Undo for 10 seconds
-   (the long snackbar, `UNDO_SEND_TIMEOUT_SECONDS`). Undo cancels the job and
-   reopens the draft. The previous mail of a reply or forward is marked only
-   when the snackbar ends without undo, as upstream.
+2. After an undoable send the app shows "Mail sent" with Undo until 10
+   seconds after the send (`UNDO_SEND_TIMEOUT_SECONDS`, `UndoSends`). A snackbar that
+   waits in the queue past that time shows no Undo. Undo cancels the job and
+   reopens the draft. The previous mail of a reply or forward is marked when the
+   10 seconds end without undo, as upstream, or at once when the cancel fails,
+   because the mail was sent. The timer runs in the application scope, so
+   rotation or a closed screen does not drop the mark. Process death does.
+   Other snackbars do not dismiss one with an action.
 3. The reader's "Cancel send" on a scheduled mail cancels it, syncs and closes.
 4. Process death: the composer stores a random composer key in its
    `SavedStateHandle` when it opens, and the draft ID after the first save.

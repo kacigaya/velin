@@ -95,6 +95,7 @@ import app.velin.feature.mail.composer.ComposerEffect
 import app.velin.feature.mail.composer.ComposerEvent
 import app.velin.feature.mail.composer.ComposerScreen
 import app.velin.feature.mail.composer.ComposerViewModel
+import app.velin.feature.mail.composer.UndoSends
 import app.velin.feature.mail.settings.MailSettingsEffect
 import app.velin.feature.mail.settings.MailSettingsPage
 import app.velin.feature.mail.settings.MailSettingsScreen
@@ -126,6 +127,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Backend entry points. :app builds the real graph; tests can pass fakes. */
 interface AppGraph {
@@ -134,6 +136,8 @@ interface AppGraph {
     val mailbox: MailboxRepository?
     val mail: MailRepository?
     val settings: SettingsRepository? get() = null
+    /** Lives as long as the process, so work started on a screen finishes after rotation or a closed screen. */
+    val scope: CoroutineScope
 }
 
 @Composable
@@ -150,6 +154,7 @@ fun VelinApp(
     val mail = graph.mail
     // Outlives MailApp: switching and sign-out end the open account, and with it MailApp's own scope.
     val appScope = rememberCoroutineScope()
+    val undoSends = remember(graph) { UndoSends(graph.scope) }
     var addingAccount by rememberSaveable { mutableStateOf(false) }
     val active = (authState as? AuthState.Active)?.account
     LaunchedEffect(active == null) { if (active == null) addingAccount = false }
@@ -170,7 +175,7 @@ fun VelinApp(
         state is AuthState.Active && !addingAccount -> key(state.account.id) {
             if (mailbox != null && mail != null) {
                 MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
-                    accounts.orEmpty(), appScope, onAddAccount = { addingAccount = true })
+                    accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true })
             } else {
                 SignedInWithoutMail(state.account, graph.auth)
             }
@@ -202,6 +207,7 @@ private fun MailApp(
     settings: SettingsRepository? = null,
     accounts: List<Account> = listOf(account),
     appScope: CoroutineScope = rememberCoroutineScope(),
+    undoSends: UndoSends,
     onAddAccount: () -> Unit = {},
 ) {
     LaunchedEffect(updates) { updates?.checkAtLaunch() }
@@ -266,19 +272,19 @@ private fun MailApp(
     val tooManyLabels = stringResource(MailR.string.too_many_labels)
     val mailSent = stringResource(MailR.string.composer_sent)
     val mailScheduled = stringResource(MailR.string.composer_scheduled)
-    // EditorFacade UNDO_SEND_TIMEOUT is 10 s, the long snackbar duration. Undo stops the send and reopens the draft.
+    // Undo shows only while the server holds the mail. It stops the send and reopens the draft.
     suspend fun showSent(sent: ComposerEffect.Sent) {
         val undo = sent.undo
-        if (undo == null) {
+        val left = undo?.let { undoSends.start(account.id, mail, it) }
+        if (undo == null || left == null || left.toMillis() <= 0) {
             snackbar.showSnackbar(if (sent.scheduled) mailScheduled else mailSent)
             return
         }
-        val result = snackbar.showSnackbar(mailSent, actionLabel = undoLabel, duration = SnackbarDuration.Long)
-        if (result != SnackbarResult.ActionPerformed) {
-            mail.markResponded(account.id, undo.receipt.mail)
-            return
+        val result = withTimeoutOrNull(left.toMillis()) {
+            snackbar.showSnackbar(mailSent, actionLabel = undoLabel, duration = SnackbarDuration.Indefinite)
         }
-        when (val cancelled = mail.cancelSend(account.id, undo.receipt.mail, undo.receipt.sendJob)) {
+        if (result != SnackbarResult.ActionPerformed) return
+        when (val cancelled = undoSends.undo(account.id, mail, undo)?.await() ?: return) {
             is Outcome.Success -> backStack.showComposer(ComposerRoute(undo.draftId))
             is Outcome.Failed -> snackbar.showSnackbar(composerFailureMessage(cancelled.failure)?.let(context::getString) ?: actionFailed)
         }
@@ -720,7 +726,7 @@ private fun MailApp(
                         val saveFailed = stringResource(MailR.string.mail_settings_save_failed)
                         LaunchedEffect(viewModel) {
                             viewModel.effects.collect { effect ->
-                                snackbar.currentSnackbarData?.dismiss()
+                                snackbar.currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
                                 scope.launch { snackbar.showSnackbar(if (effect is MailSettingsEffect.Saved) saved else saveFailed) }
                             }
                         }
