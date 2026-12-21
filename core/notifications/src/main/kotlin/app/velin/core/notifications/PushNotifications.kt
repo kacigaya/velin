@@ -70,7 +70,7 @@ class PushNotifications internal constructor(
     private val checks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val downloads = Channel<Unit>(Channel.CONFLATED)
     private val registering = Mutex()
-    @Volatile private var active: AccountId? = null
+    @Volatile private var accounts: List<AccountId> = emptyList()
     private var started = false
 
     private val sse = SseClient(scope, server, ORIGIN, object : SseClient.Listener {
@@ -104,7 +104,7 @@ class PushNotifications internal constructor(
             if (!started) {
                 started = true
                 notifier.createChannel()
-                scope.launch { repository.activeAccount.collect { active = it; register() } }
+                scope.launch { repository.accounts.collect { accounts = it; register() } }
                 scope.launch { repository.removedAccounts.collect { forget(it.value.value) } }
                 scope.launch { repository.changedMails.collect { (account, mail) -> recheck(account, mail) } }
                 scope.launch { while (true) { downloads.receive(); download(); checks.tryEmit(Unit) } }
@@ -165,10 +165,10 @@ class PushNotifications internal constructor(
 
     /** NativePushServiceApp.ts:48-60: each signed-in account registers once. A failure retries at the next start. */
     private suspend fun register() = registering.withLock {
-        val account = active
-        if (account != null && enabledState.value && account.value.value !in store.read().users) {
+        for (account in accounts) {
+            if (!enabledState.value || account.value.value in store.read().users) continue
             val state = store.update { it.copy(identifier = it.identifier ?: newIdentifier()) }
-            if (repository.register(account, state.identifier!!) is Outcome.Success) {
+            if (repository.register(account, state.identifier!!) is Outcome.Success && account in accounts) {
                 store.update { it.copy(users = it.users + account.value.value) }
             }
         }

@@ -9,8 +9,8 @@ enum class NoticeAction { MarkRead, Archive, Trash }
 
 /** Backend side of push notifications. Works for every saved account, also when no account is signed in. */
 interface PushRepository {
-    /** The signed-in account, or null. Push registers each account that signs in. */
-    val activeAccount: Flow<AccountId?>
+    /** Accounts signed in on this device. Push registers each of them. */
+    val accounts: Flow<List<AccountId>>
     /** Accounts that signed out or were removed from this device. */
     val removedAccounts: Flow<AccountId>
     /** Mails that changed or were deleted while the signed-in account is connected. */

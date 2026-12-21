@@ -41,14 +41,15 @@ class PushNotificationsTest {
     private fun mail(element: String) = MailId(EntityId(ListId("list"), ElementId(element)))
 
     private class Repository : PushRepository {
-        override val activeAccount = MutableStateFlow<AccountId?>(null)
+        override val accounts = MutableStateFlow<List<AccountId>>(emptyList())
         override val removedAccounts = MutableSharedFlow<AccountId>(extraBufferCapacity = 4)
         override val changedMails = MutableSharedFlow<Pair<AccountId, MailId>>(extraBufferCapacity = 4)
         val registered = mutableListOf<String>()
+        val registeredAccounts = mutableListOf<AccountId>()
         var notices: (List<MailId>) -> Outcome<List<MailNotice>> = { Outcome.Success(emptyList()) }
         val actions = mutableListOf<NoticeAction>()
         override suspend fun register(account: AccountId, identifier: String): Outcome<Unit> {
-            registered += identifier; return Outcome.Success(Unit)
+            registered += identifier; registeredAccounts += account; return Outcome.Success(Unit)
         }
         override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails)
         override suspend fun act(account: AccountId, mail: MailId, action: NoticeAction): Outcome<Unit> {
@@ -93,7 +94,7 @@ class PushNotificationsTest {
     fun aSignedInAccountRegistersOnceWithOneIdentifier() = runTest {
         val push = push()
         push.start()
-        repository.activeAccount.value = account
+        repository.accounts.value = listOf(account)
         advanceUntilIdle()
         push.start()
         advanceUntilIdle()
@@ -106,6 +107,27 @@ class PushNotificationsTest {
         repository.removedAccounts.emit(account)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), store.read().users)
+    }
+
+    @Test
+    fun everySignedInAccountRegistersAndSignOutForgetsOnlyThatAccount() = runTest {
+        val other = AccountId(ElementId("user2"))
+        val push = push()
+        push.start()
+        repository.accounts.value = listOf(account, other)
+        advanceUntilIdle()
+        assertEquals(listOf(account, other), repository.registeredAccounts)
+        assertEquals(1, repository.registered.distinct().size)
+        assertEquals(listOf("user1", "user2"), store.read().users)
+        repository.accounts.value = listOf(other, account)
+        advanceUntilIdle()
+        assertEquals(2, repository.registeredAccounts.size)
+        repository.accounts.value = listOf(other)
+        repository.removedAccounts.emit(account)
+        advanceUntilIdle()
+        assertEquals(listOf("user2"), store.read().users)
+        assertEquals(repository.registered[0], push.identifier("user2"))
+        assertNull(push.identifier("user1"))
     }
 
     @Test

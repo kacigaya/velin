@@ -20,7 +20,7 @@ internal class BackendPushRepository(
 ) : PushRepository {
     private val removed = MutableSharedFlow<AccountId>(extraBufferCapacity = 16)
     private val changed = MutableSharedFlow<Pair<AccountId, MailId>>(extraBufferCapacity = 256)
-    override val activeAccount: Flow<AccountId?> = auth.state.map { (it as? AuthState.Active)?.account?.id }.distinctUntilChanged()
+    override val accounts: Flow<List<AccountId>> = auth.accounts.map { list -> list.map { it.id } }.distinctUntilChanged()
     override val removedAccounts: Flow<AccountId> = removed.asSharedFlow()
     override val changedMails: Flow<Pair<AccountId, MailId>> = changed.asSharedFlow()
 
