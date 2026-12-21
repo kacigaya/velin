@@ -87,6 +87,7 @@ private fun matchesAddress(addresses: List<String>, rule: String) = addresses.an
     }
 }
 
+private const val MAX_RULE_INPUT = 64 * 1024
 private val REGEX_RULE = Regex("^/.*/$")
 private val REGEX_RULE_WITH_FLAGS = Regex("^/.*/(?!.*(.)\\1)[gimsuy]+$")
 private const val DOMAIN_PART = "[\\w\\-+_]+"
@@ -105,13 +106,14 @@ fun isMailAddress(value: String): Boolean = value == value.trim() && !value.star
 
 /**
  * InboxRuleHandler.ts _matchesRegularExpression with JavaScript flags: i, m and s map to Java flags, g has no effect
- * on a single test, y anchors the match at the start. A pattern Java cannot compile matches nothing.
+ * on a single test, y anchors the match at the start. A pattern Java cannot compile matches nothing. Only the first
+ * [MAX_RULE_INPUT] characters of [value] are read, because a sender controls the subject and headers.
  */
 fun matchesRegularExpression(value: String, rule: String): Boolean {
     if (!isRegularExpression(rule)) return false
     val flags = Regex(".*/([gimsuy]*)$").find(rule)?.groupValues?.get(1).orEmpty()
     val pattern = Regex("^/(.*?)/" + Regex.escape(flags) + "$").find(rule)?.groupValues?.get(1) ?: return false
-    val matcher = (compileRuleRegex(pattern, flags) ?: return false).matcher(value)
+    val matcher = (compileRuleRegex(pattern, flags) ?: return false).matcher(value.take(MAX_RULE_INPUT))
     return if ('y' in flags) matcher.lookingAt() else matcher.find()
 }
 

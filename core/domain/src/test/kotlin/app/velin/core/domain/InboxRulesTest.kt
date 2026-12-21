@@ -37,6 +37,12 @@ class InboxRulesTest {
     }
 
     @Test
+    fun regularExpressionsReadOnlyTheFirst64KiB() {
+        assertTrue(matchesRegularExpression("x".repeat(64 * 1024 - 3) + "hey", "/hey/"))
+        assertFalse(matchesRegularExpression("x".repeat(64 * 1024) + "hey", "/hey/"))
+    }
+
+    @Test
     fun caseAndFlags() {
         assertTrue(matchesRegularExpression("hey", "/hey/"))
         assertFalse(matchesRegularExpression("HEY", "/hey/"))

@@ -119,6 +119,9 @@ Matching is a direct port of `checkInboxRule`, in rule list order:
    and `s` map directly, `g` changes nothing for one test, `y` anchors at the
    start. A pattern Java cannot compile matches nothing. Differences between
    the JavaScript and Java regular expression syntax remain.
+4. A regular expression reads only the first 64 Ki characters of the subject,
+   headers or address, because the sender controls them. Plain text rules read
+   the whole value.
 
 Applying:
 
