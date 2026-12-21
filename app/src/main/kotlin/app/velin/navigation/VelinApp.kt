@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,7 +77,6 @@ import app.velin.core.designsystem.motion.backGestureProgress
 import app.velin.core.domain.Account
 import app.velin.core.domain.AccountId
 import app.velin.core.domain.ElementId
-import app.velin.core.notifications.OpenMail
 import app.velin.feature.mail.mailbox.AccountSheet
 import kotlinx.coroutines.CoroutineScope
 import app.velin.core.domain.AuthRepository
@@ -159,19 +159,17 @@ fun VelinApp(
     val active = (authState as? AuthState.Active)?.account
     LaunchedEffect(active == null) { if (active == null) addingAccount = false }
     val openRequest = push?.openRequests?.collectAsStateWithLifecycle()?.value
-    var switchedFor by remember { mutableStateOf<OpenMail?>(null) }
-    LaunchedEffect(openRequest, active, accounts) {
+    val taps = remember { TapSwitch() }
+    var composing by remember { mutableStateOf(false) }
+    LaunchedEffect(openRequest, active, accounts, composing) {
         val request = openRequest ?: return@LaunchedEffect
         val current = active ?: return@LaunchedEffect
         val saved = accounts ?: return@LaunchedEffect
-        if (request.account == current.id.value.value) { switchedFor = null; return@LaunchedEffect }
-        if (switchedFor == request || saved.none { it.id.value.value == request.account }) {
-            switchedFor = null
-            push?.opened()
-            return@LaunchedEffect
+        when (val step = taps.next(request, current.id, saved, composing)) {
+            TapSwitch.Step.Wait -> Unit
+            TapSwitch.Step.Drop -> push?.opened()
+            is TapSwitch.Step.Open -> appScope.launch { graph.auth.resume(step.account) }
         }
-        switchedFor = request
-        appScope.launch { graph.auth.resume(AccountId(ElementId(request.account))) }
     }
     val state = authState
     when {
@@ -179,7 +177,8 @@ fun VelinApp(
         state is AuthState.Active && !addingAccount -> key(state.account.id) {
             if (mailbox != null && mail != null) {
                 MailApp(state.account, graph.auth, mailbox, mail, appearance, onAppearanceChange, updates, push, graph.settings,
-                    accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true })
+                    accounts.orEmpty(), appScope, undoSends, onAddAccount = { addingAccount = true },
+                    onComposingChange = { composing = it })
             } else {
                 SignedInWithoutMail(state.account, graph.auth)
             }
@@ -213,6 +212,7 @@ private fun MailApp(
     appScope: CoroutineScope = rememberCoroutineScope(),
     undoSends: UndoSends,
     onAddAccount: () -> Unit = {},
+    onComposingChange: (Boolean) -> Unit = {},
 ) {
     LaunchedEffect(updates) { updates?.checkAtLaunch() }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -247,6 +247,10 @@ private fun MailApp(
     val folderBack = rememberNavigationEventState(NavigationEventInfo.None)
     val folderProgress = folderBack.backGestureProgress()
     val composing = backStack.lastOrNull() is ComposerRoute
+    DisposableEffect(composing) {
+        onComposingChange(composing)
+        onDispose { onComposingChange(false) }
+    }
     val expanded = canExpandFolders && foldersExpanded && !composing
     LaunchedEffect(canExpandFolders) {
         if (canExpandFolders && (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open)) {

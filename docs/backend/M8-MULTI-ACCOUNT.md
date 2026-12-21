@@ -86,7 +86,9 @@ identifier, so mail for all accounts arrives over one connection.
 A notification tap carries the user ID. If that account is saved but not open,
 the app switches to it, then opens the conversation. A tap for an account that
 is no longer saved is dropped. One switch is tried per tap. After a failed
-switch, the same notification can be tapped again to try again.
+switch, the same notification can be tapped again to try again. While the
+composer is open, the switch waits until the composer closes and saves the
+draft, as the account sheet does (`TapSwitch`).
 
 ## Security properties
 
@@ -132,6 +134,8 @@ Offline unit tests cover:
 - `SignInFlowTest.addingAnAccountCanBeCancelled`.
 - `AccountSwitchTest`: switch from the drawer, sign-out of another account,
   and back from add-account.
+- `TapSwitchTest`: a notification tap switches once, drops a removed account,
+  tries again after a failed switch, and waits while the composer is open.
 
 No build ran on the development host. CI compiles and runs these tests.
 
