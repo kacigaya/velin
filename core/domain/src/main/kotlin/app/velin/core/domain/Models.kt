@@ -73,7 +73,9 @@ data class Draft(val id: DraftId?, val sender: SenderAlias, val to: List<Recipie
     val htmlBody: String? = null, val response: DraftResponse? = null,
     /** Local-only fingerprint rejections. Never sent to the mail server. */
     val rejectedRecipients: Set<String> = emptySet(),
-    val newAttachments: List<NewAttachment> = emptyList())
+    val newAttachments: List<NewAttachment> = emptyList(),
+    /** Local-only key of the composer that wrote the draft, see [MailRepository.draftForKey]. Never sent to the mail server. */
+    val localKey: String? = null)
 class NewAttachment(val name: String, val mimeType: String, val bytes: ByteArray)
 const val MAX_ATTACHMENTS_BYTES = 25L * 1024 * 1024
 data class SavedDraft(val id: DraftId, val attachments: List<Attachment>)

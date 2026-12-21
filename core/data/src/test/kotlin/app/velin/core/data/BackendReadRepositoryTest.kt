@@ -390,6 +390,23 @@ class BackendReadRepositoryTest {
         } finally { cache.deleteRecursively() }
     }
 
+    @Test fun draftKeySurvivesRepositoryRestartUntilTheDraftIsSent() = runBlocking {
+        val store = MemoryOfflineStore()
+        val source = Source()
+        val cache = Files.createTempDirectory("draft-key").toFile()
+        try {
+            val repo = BackendReadRepository(source, cache, store) { clock }
+            repo.open(account)
+            val draft = source.draft.copy(localKey = "composer")
+            assertTrue(repo.saveDraft(account, draft) is Outcome.Success)
+            val restarted = BackendReadRepository(source, cache, store) { clock }
+            restarted.open(account)
+            assertEquals(draft.id!!.value, restarted.draftForKey(account, "composer"))
+            assertTrue(restarted.sendDraft(account, draft.id!!) is Outcome.Success)
+            assertEquals(null, restarted.draftForKey(account, "composer"))
+        } finally { cache.deleteRecursively() }
+    }
+
     @Test fun offlineDraftSaveStillPersistsRejection() = runBlocking {
         val store = MemoryOfflineStore()
         val source = Source()

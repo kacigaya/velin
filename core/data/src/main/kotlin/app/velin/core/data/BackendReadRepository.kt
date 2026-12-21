@@ -35,6 +35,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         val rawBodies = mutableMapOf<MailId, String>()
         val consent = mutableSetOf<MailId>()
         val draftRejections = mutableMapOf<MailId, Set<String>>()
+        val draftKeys = mutableMapOf<String, MailId>()
         var restored = false
         val cursors = mutableMapOf<String, String>()
         var syncedAt: Instant? = null
@@ -83,6 +84,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     state.rawBodies.clear()
                     state.consent.clear()
                     state.draftRejections.clear()
+                    state.draftKeys.clear()
                     state.restored = false
                     state.cursors.clear()
                     state.syncedAt = null
@@ -345,6 +347,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                 state.messages[message.id] = message.copy(body = sanitized(message, body, false))
             }
             state.draftRejections.putAll(saved.draftRejections)
+            state.draftKeys.putAll(saved.draftKeys)
             state.contacts.addAll(saved.contacts)
             state.cursors.putAll(saved.cursors)
             state.syncedAt = saved.syncedAt
@@ -377,7 +380,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             state.pages.filterKeys { it in state.loadedFolders }.mapValues { (_, flow) -> flow.value.let { page ->
                 // A cut page has no valid next cursor. The next online load sets it again.
                 if (page.mails.size <= MAX_SAVED_PAGE) page else MailPage(page.mails.take(MAX_SAVED_PAGE), null)
-            } }, messages, state.draftRejections.toMap(), state.contacts.toList()))
+            } }, messages, state.draftRejections.toMap(), state.contacts.toList(), state.draftKeys.toMap()))
     }
 
     /** Cursors for the next event connection. After the server's batch lifetime, start again with a full sync. */
@@ -551,6 +554,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         state.rawBodies.remove(id)
         state.consent.remove(id)
         state.draftRejections.remove(id)
+        state.draftKeys.values.removeAll(setOf(id))
         state.pages.values.forEach { flow -> flow.value = flow.value.copy(mails = flow.value.mails.filterNot { it.id == id }) }
         state.conversations.values.forEach { flow ->
             val previous = flow.value
@@ -686,6 +690,11 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         fun remember(id: MailId) {
             if (draft.rejectedRecipients.isEmpty()) state.draftRejections.remove(id)
             else state.draftRejections[id] = draft.rejectedRecipients.map { it.lowercase() }.toSet()
+            draft.localKey?.let { key ->
+                state.draftKeys.remove(key)
+                state.draftKeys[key] = id
+                while (state.draftKeys.size > MAX_DRAFT_KEYS) state.draftKeys.remove(state.draftKeys.keys.first())
+            }
         }
         draft.id?.let {
             remember(it.value)
@@ -707,6 +716,9 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             }
         }
     }
+    override suspend fun draftForKey(account: AccountId, key: String): MailId? = withContext(Dispatchers.IO) {
+        mutex.withLock { restore(account).draftKeys[key] }
+    }
     override suspend fun recipientFingerprint(account: AccountId, address: String): Outcome<String> = io { source.recipientFingerprint(account, address) }
     override suspend fun verifyRecipient(account: AccountId, address: String, fingerprint: String): Outcome<Unit> = io { source.verifyRecipient(account, address, fingerprint) }
     override suspend fun untrustRecipient(account: AccountId, address: String): Outcome<Unit> = io { source.untrustRecipient(account, address) }
@@ -722,6 +734,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             state.rawBodies.remove(id.value)
             state.summaries.remove(id.value)
             state.consent.remove(id.value)
+            state.draftKeys.values.removeAll(setOf(id.value))
             state.pages.values.forEach { flow -> flow.value = flow.value.copy(mails = flow.value.mails.filterNot { it.id == id.value }) }
             state.conversations.values.forEach { flow ->
                 val previous = flow.value
@@ -873,6 +886,7 @@ private val EVENT_BATCH_LIFETIME = Duration.ofDays(44)
 private const val MAX_CURSORS = 64
 private const val MAX_SAVED_PAGE = 200
 private const val MAX_SAVED_MESSAGES = 100
+private const val MAX_DRAFT_KEYS = 32
 private const val MAX_SAVED_BODY_CHARS = 4 * 1024 * 1024
 
 /**

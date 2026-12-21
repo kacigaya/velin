@@ -128,6 +128,8 @@ internal class FakeMailRepo : MailRepository {
     override suspend fun prepareResponse(account: AccountId, previous: MailId, kind: app.velin.core.domain.ResponseKind) =
         response.also { responseCalls += previous to kind }
     var saveGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val draftKeys = mutableMapOf<String, MailId>()
+    override suspend fun draftForKey(account: AccountId, key: String): MailId? = draftKeys[key]
     var saveFailure: app.velin.core.domain.Failure? = null
     val savedDrafts = mutableListOf<Draft>()
     val sentDrafts = mutableListOf<DraftId>()
@@ -138,6 +140,7 @@ internal class FakeMailRepo : MailRepository {
         saveGate?.await()
         saveFailure?.let { return Outcome.Failed(it) }
         val id = draft.id ?: DraftId(MailId(eid("drafts", "d${savedDrafts.size}")))
+        draft.localKey?.let { draftKeys[it] = id.value }
         if (draft.response != null) responseDrafts += id.value
         fun stored(name: String, mimeType: String, size: Long) =
             app.velin.core.domain.Attachment(app.velin.core.domain.AttachmentId(eid("files", "f${nextFile++}")), name, mimeType, size)

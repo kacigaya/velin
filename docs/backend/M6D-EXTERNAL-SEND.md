@@ -96,12 +96,16 @@ bytes are the same.
    reopens the draft. The previous mail of a reply or forward is marked only
    when the snackbar ends without undo, as upstream.
 3. The reader's "Cancel send" on a scheduled mail cancels it, syncs and closes.
-4. Process death: the composer stores only the draft ID in its
-   `SavedStateHandle` after the first save. A restored composer loads that
+4. Process death: the composer stores a random composer key in its
+   `SavedStateHandle` when it opens, and the draft ID after the first save.
+   Each save also stores the key and the draft ID in the encrypted offline
+   store (`draftKeys`, at most 32, removed when the draft is sent or deleted).
+   Android saves the state right after `onStop`, before the background save
+   returns. A restored composer then finds the draft by its key. It loads that
    draft instead of starting empty or preparing the reply again. When the app
    goes to the background, the composer saves an edit at once instead of
-   after the 2 second autosave delay. Before this change a restored composer
-   for a new mail started empty, and the next edit created a second draft.
+   after the 2 second autosave delay. If the process dies before the first
+   save returns, the draft can still exist twice.
 5. Passwords are not restored. The user types them again.
 
 ## Attachments

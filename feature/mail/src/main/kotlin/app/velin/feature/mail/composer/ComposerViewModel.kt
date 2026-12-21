@@ -40,6 +40,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -92,7 +93,10 @@ class ComposerViewModel(
     /** UI id of the mail to reply to or forward with [responseKind]. Ignored when [draftToOpen] is set. */
     respondTo: String? = null,
     responseKind: ResponseKind = ResponseKind.Reply,
-    /** Keeps the draft id across process death, so the composer reopens the saved draft. Never holds mail content. */
+    /**
+     * Keeps the draft id and a composer key across process death, so the composer reopens the saved draft.
+     * The key finds a draft whose first save returned after the state was saved. Never holds mail content.
+     */
     private val savedState: SavedStateHandle = SavedStateHandle(),
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -101,6 +105,8 @@ class ComposerViewModel(
     val body = TextFieldState()
 
     private val draftId = MutableStateFlow<DraftId?>(null)
+    private val restoredKey = savedState.get<String>(LOCAL_KEY)
+    private val localKey = restoredKey ?: UUID.randomUUID().toString().also { savedState[LOCAL_KEY] = it }
     private val sender = MutableStateFlow<SenderAlias?>(null)
     private val recipients = MutableStateFlow(
         mapOf(RecipientField.To to emptyList<Recipient>(), RecipientField.Cc to emptyList(), RecipientField.Bcc to emptyList()),
@@ -177,10 +183,10 @@ class ComposerViewModel(
 
     init {
         viewModelScope.launch {
-            val restored = savedState.get<String>(DRAFT_KEY)
-            val open = restored ?: draftToOpen
+            val open = (savedState.get<String>(DRAFT_KEY) ?: draftToOpen)?.let { MailId(entityIdOf(it)) }
+                ?: restoredKey?.let { mail.draftForKey(account.id, it) }
             if (open != null) {
-                when (val loaded = mail.loadDraft(account.id, MailId(entityIdOf(open)))) {
+                when (val loaded = mail.loadDraft(account.id, open)) {
                     is Outcome.Success -> fill(loaded.value)
                     is Outcome.Failed -> effectChannel.send(ComposerEffect.Failed(loaded.failure))
                 }
@@ -520,6 +526,7 @@ class ComposerViewModel(
             response = response,
             rejectedRecipients = rejected.value,
             newAttachments = files.map { it.file },
+            localKey = localKey,
         )
         uploading.value = upload
         val outcome = try { mail.saveDraft(account.id, draft) } finally { uploading.value = false }
@@ -555,6 +562,7 @@ class ComposerViewModel(
         const val AUTOSAVE_DELAY_MS = 2_000L
         const val PENDING_PREFIX = "new:"
         const val DRAFT_KEY = "draftId"
+        const val LOCAL_KEY = "composerKey"
         const val SEND_LATER_MIN_MINUTES = 2L
         const val SEND_LATER_MAX_DAYS = 31L
     }

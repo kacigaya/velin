@@ -24,6 +24,8 @@ internal data class OfflineState(
     val draftRejections: Map<MailId, Set<String>> = emptyMap(),
     /** Tuta contact addresses for recipient suggestions. */
     val contacts: List<Address> = emptyList(),
+    /** Composer keys to the drafts they created, so a composer restored after process death reopens its draft. */
+    val draftKeys: Map<String, MailId> = emptyMap(),
 )
 /**
  * [body] is the decrypted HTML before sanitizing. Velin sanitizes it again on each restore.
@@ -102,6 +104,7 @@ internal fun encodeOffline(state: OfflineState): String = JSONObject().apply {
         JSONObject().put("id", id.value.json()).put("addresses", JSONArray(addresses.toList()))
     }))
     put("contacts", state.contacts.json())
+    put("draftKeys", JSONArray(state.draftKeys.map { (key, id) -> JSONObject().put("key", key).put("id", id.value.json()) }))
     put("messages", JSONArray(state.messages.map { (m, body, summary) ->
         JSONObject().put("id", m.id.value.json()).put("from", m.from.json()).put("to", m.to.json()).put("cc", m.cc.json())
             .put("bcc", m.bcc.json()).put("replyTo", m.replyTo.json()).put("subject", m.subject)
@@ -156,8 +159,9 @@ internal fun decodeOffline(text: String): OfflineState {
     }.orEmpty()
     // Files saved before 0.11 have no contacts. The next suggestion loads them.
     val contacts = root.optJSONArray("contacts")?.addresses().orEmpty()
+    val draftKeys = root.optJSONArray("draftKeys")?.objects()?.associate { it.getString("key") to MailId(it.getJSONArray("id").entity()) }.orEmpty()
     return OfflineState(cursors, if (root.has("syncedAt")) Instant.ofEpochMilli(root.getLong("syncedAt")) else null,
-        MailboxSnapshot(folders, labels, senders, entryLists), pages, messages, rejections, contacts)
+        MailboxSnapshot(folders, labels, senders, entryLists), pages, messages, rejections, contacts, draftKeys)
 }
 
 private fun EntityId.json() = JSONArray().put(list.value).put(element.value)

@@ -40,6 +40,13 @@ class OfflineStoreTest {
         assertTrue(decodeOffline(old.toString()).draftRejections.isEmpty())
     }
 
+    @Test fun draftKeysRoundTripAndOldFilesDefaultToEmpty() {
+        val saved = state.copy(draftKeys = mapOf("composer" to message.id))
+        assertEquals(saved, decodeOffline(encodeOffline(saved)))
+        val old = org.json.JSONObject(encodeOffline(saved)).apply { remove("draftKeys") }
+        assertTrue(decodeOffline(old.toString()).draftKeys.isEmpty())
+    }
+
     @Test fun contactsRoundTripAndOldFilesDefaultToEmpty() {
         val saved = state.copy(contacts = listOf(Address("ada@example.invalid", "Ada Lovelace"), Address("bob@example.invalid")))
         assertEquals(saved, decodeOffline(encodeOffline(saved)))

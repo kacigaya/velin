@@ -567,6 +567,29 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun reopensADraftWhoseFirstSaveReturnedAfterTheStateWasSaved() = runTest {
+        val live = SavedStateHandle()
+        val first = viewModel(savedState = live)
+        edit { first.subject.setTextAndPlaceCursorAtEnd("Hello") }
+        repo.saveGate = kotlinx.coroutines.CompletableDeferred()
+        first.onEvent(ComposerEvent.Background)
+        runCurrent()
+        val captured = SavedStateHandle(live.keys().associateWith { live.get<Any>(it) })
+        repo.saveGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(null, captured.get<String>("draftId"))
+        val id = DraftId(MailId(eid("drafts", "d1")))
+        repo.storedDraft = repo.savedDrafts.single().copy(id = id)
+        val restored = viewModel(savedState = captured)
+        assertEquals(listOf(id.value), repo.loadedDrafts)
+        assertEquals("Hello", restored.subject.text.toString())
+        edit { restored.body.setTextAndPlaceCursorAtEnd("More") }
+        advanceTimeBy(2_500); runCurrent()
+        assertEquals(id, repo.savedDrafts.last { it.plainText == "More" }.id)
+        assertEquals("one draft is created", 1, repo.savedDrafts.count { it.id == null })
+    }
+
+    @Test
     fun goingToTheBackgroundSavesAnEditAtOnce() = runTest {
         val vm = viewModel()
         edit { vm.subject.setTextAndPlaceCursorAtEnd("Hello") }
