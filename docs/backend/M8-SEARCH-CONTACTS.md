@@ -51,7 +51,8 @@ more mails was loaded in this session and keeps its own cursor. `completeSince` 
 incomplete folders.
 
 "Load older mail" (`BackendReadRepository.loadOlderMail`) loads, for each incomplete folder, pages until one adds a mail,
-at most 10 pages. A folder without a saved page starts from its first page. A cut page also starts from its first page,
+at most 10 pages. A folder without a saved page starts from its first page. A folder whose first load failed, for
+example offline, has no saved page: it counts as not loaded and is not written to the offline store. A cut page also starts from its first page,
 then follows the cursor down to the older mail.
 
 Limits:

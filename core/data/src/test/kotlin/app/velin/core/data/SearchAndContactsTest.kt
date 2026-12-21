@@ -160,6 +160,23 @@ class SearchAndContactsTest {
         }
     }
 
+    @Test fun failedFirstLoadCountsAsNotLoaded() {
+        val mail = summary("mail", "Hi", 1)
+        val source = Source(mapOf(inbox.id to listOf(MailPage(listOf(mail), null))))
+        val store = MemoryStore()
+        withRepository(source, store) { repo ->
+            repo.sync(account)
+            source.offline = true
+            assertTrue(repo.messages(account, inbox.id).first().mails.isEmpty())
+            assertEquals(SearchCoverage(0, null, 1), repo.searchCoverage(account).first())
+            assertFalse(inbox.id in store.saved!!.pages)
+            source.offline = false
+            assertTrue(repo.loadOlderMail(account) is Outcome.Success)
+            assertEquals(listOf(inbox.id to null), source.requested)
+            assertTrue(repo.searchCoverage(account).first().complete)
+        }
+    }
+
     @Test fun loadOlderMailReportsOffline() {
         val source = Source(mapOf(inbox.id to listOf(MailPage(emptyList(), null))))
         withRepository(source) { repo ->

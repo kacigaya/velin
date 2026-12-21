@@ -27,6 +27,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         val mailbox = MutableStateFlow(MailboxSnapshot(emptyList(), emptyList(), emptyList()))
         val sync = MutableStateFlow<SyncState>(SyncState.Idle)
         val pages = mutableMapOf<FolderId, MutableStateFlow<MailPage>>()
+        val loadedFolders = mutableSetOf<FolderId>()
         val conversations = mutableMapOf<ConversationId, MutableStateFlow<Outcome<Conversation>>>()
         val viewers = mutableMapOf<ConversationId, Int>()
         val messages = mutableMapOf<MailId, MailMessage>()
@@ -75,6 +76,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                 accounts.values.forEach { state ->
                     state.mailbox.value = MailboxSnapshot(emptyList(), emptyList(), emptyList())
                     state.pages.values.forEach { it.value = MailPage(emptyList(), null) }
+                    state.loadedFolders.clear()
                     state.conversations.values.forEach { it.value = Outcome.Failed(Failure.Unauthorized) }
                     state.messages.clear()
                     state.summaries.clear()
@@ -114,6 +116,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                             is Outcome.Success -> {
                                 page.value.mails.forEach { state.summaries[it.id] = it }
                                 flow.value = page.value.copy(mails = newest(page.value.mails))
+                                state.loadedFolders += folder
                             }
                         }
                     }
@@ -152,6 +155,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                         is Outcome.Success -> {
                             result.value.mails.forEach { state.summaries[it.id] = it }
                             page.value = result.value.copy(mails = newest(result.value.mails))
+                            state.loadedFolders += folder
                         }
                         is Outcome.Failed -> fail(state, result.failure)
                     }
@@ -333,6 +337,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             saved.pages.forEach { (folder, page) ->
                 page.mails.forEach { state.summaries[it.id] = it }
                 state.pages.getOrPut(folder) { MutableStateFlow(MailPage(emptyList(), null)) }.value = page
+                state.loadedFolders += folder
             }
             saved.messages.forEach { (message, body, summary) ->
                 summary?.let { state.summaries.putIfAbsent(message.id, it) }
@@ -347,6 +352,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             // A folder cycle or other invalid data. Start again from the server.
             state.mailbox.value = MailboxSnapshot(emptyList(), emptyList(), emptyList())
             state.pages.values.forEach { it.value = MailPage(emptyList(), null) }
+            state.loadedFolders.clear()
             state.summaries.clear(); state.messages.clear(); state.rawBodies.clear()
         }
         return state
@@ -368,7 +374,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
             SavedMessage(message.copy(body = BodyState.Loading), body, state.summaries[message.id])
         }.take(MAX_SAVED_MESSAGES).reversed()
         store.write(account, OfflineState(state.cursors.toMap(), state.syncedAt, state.mailbox.value,
-            state.pages.mapValues { (_, flow) -> flow.value.let { page ->
+            state.pages.filterKeys { it in state.loadedFolders }.mapValues { (_, flow) -> flow.value.let { page ->
                 // A cut page has no valid next cursor. The next online load sets it again.
                 if (page.mails.size <= MAX_SAVED_PAGE) page else MailPage(page.mails.take(MAX_SAVED_PAGE), null)
             } }, messages, state.draftRejections.toMap(), state.contacts.toList()))
@@ -496,8 +502,10 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         for (folder in state.changedFolders.toList()) {
             val flow = state.pages[folder]
             if (flow != null) when (val result = source.page(account, folder, null)) {
-                is Outcome.Failed -> if (result.failure == Failure.Protocol(404)) state.pages.remove(folder)?.value = MailPage(emptyList(), null)
-                    else return result
+                is Outcome.Failed -> if (result.failure == Failure.Protocol(404)) {
+                    state.pages.remove(folder)?.value = MailPage(emptyList(), null)
+                    state.loadedFolders -= folder
+                } else return result
                 is Outcome.Success -> {
                     val fresh = result.value
                     fresh.mails.forEach { mail ->
@@ -510,6 +518,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     val older = if (fresh.next == null || oldest == null) emptyList()
                         else flow.value.mails.filter { it.id !in ids && it.receivedAt < oldest }
                     flow.value = MailPage(newest(fresh.mails + older), if (older.isEmpty()) fresh.next else flow.value.next)
+                    state.loadedFolders += folder
                 }
             }
             state.changedFolders.remove(folder)
@@ -533,6 +542,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         // Labels open as mail lists too, so their pages stay.
         val existing = snapshot.folders.map { it.id.value }.toSet() + snapshot.labels.map { it.id.value }
         state.pages.keys.filter { it.value !in existing }.forEach { state.pages.remove(it)?.value = MailPage(emptyList(), null) }
+        state.loadedFolders.retainAll(state.pages.keys)
     }
     private fun forget(state: AccountCache, id: MailId) {
         state.messages.remove(id)
@@ -766,15 +776,19 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
     override fun searchCoverage(account: AccountId): Flow<SearchCoverage> = this.account(account).revision.mapLatest {
         val coverage = io(account) {
             val state = this.account(account)
-            Outcome.Success(searchCoverage(state.mailbox.value.folders, state.pages.mapValues { it.value.value }, state.summaries.size, MAX_SAVED_PAGE))
+            val pages = state.pages.filterKeys { it in state.loadedFolders }.mapValues { it.value.value }
+            Outcome.Success(searchCoverage(state.mailbox.value.folders, pages, state.summaries.size, MAX_SAVED_PAGE))
         }
         (coverage as? Outcome.Success)?.value ?: SearchCoverage(0, null, 0)
     }
-    /** Per incomplete folder, loads pages until one adds a mail. A page cut on save starts again from the first page. */
+    /**
+     * Per incomplete folder, loads pages until one adds a mail. A page cut on save, or one whose first load failed,
+     * starts again from the first page.
+     */
     override suspend fun loadOlderMail(account: AccountId): Outcome<Unit> = io(account, save = true) {
         val state = this.account(account)
         for (folder in state.mailbox.value.folders) {
-            val current = state.pages[folder.id]?.value
+            val current = state.pages[folder.id]?.value?.takeIf { folder.id in state.loadedFolders }
             if (current != null && current.next == null && current.mails.size != MAX_SAVED_PAGE) continue
             var cursor = current?.next
             for (attempt in 1..MAX_OLDER_PAGES) {
@@ -787,6 +801,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                 val flow = state.pages.getOrPut(folder.id) { MutableStateFlow(MailPage(emptyList(), null)) }
                 val known = flow.value.mails.map { it.id }.toSet()
                 flow.value = MailPage(newest((flow.value.mails + page.mails).distinctBy { it.id }), page.next)
+                state.loadedFolders += folder.id
                 cursor = page.next
                 if (cursor == null || page.mails.any { it.id !in known }) break
             }
