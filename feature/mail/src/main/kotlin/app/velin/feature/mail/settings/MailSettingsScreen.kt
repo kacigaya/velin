@@ -269,7 +269,7 @@ private fun LazyListScope.rulesPage(state: MailSettingsUiState, onEvent: (MailSe
             Icon(painterResource(VelinIcons.Add), contentDescription = null)
             Text(stringResource(R.string.rules_add), Modifier.padding(start = 8.dp))
         }
-        if (adding) AddRuleDialog(state.folders, ruleProblem, onDismiss = { adding = false }) {
+        if (adding && state.folders.isNotEmpty()) AddRuleDialog(state.folders, ruleProblem, onDismiss = { adding = false }) {
             adding = false
             onEvent(it)
         }
