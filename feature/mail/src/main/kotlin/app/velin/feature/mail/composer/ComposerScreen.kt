@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -192,6 +193,8 @@ data class ComposerUiState(
     val recipientKey: RecipientKeyUi? = null,
     /** The open send-later dialog. */
     val schedule: ScheduleUi? = null,
+    /** A password for external mail is weak: send only after the user confirms. */
+    val confirmWeakPasswords: Boolean = false,
 )
 
 enum class ScheduleError { TooSoon, TooLate }
@@ -207,6 +210,9 @@ sealed interface ComposerEvent {
     data object SendLater : ComposerEvent
     data class ScheduleSend(val at: java.time.Instant) : ComposerEvent
     data object CancelSchedule : ComposerEvent
+    /** Send although a password is weak. */
+    data object ConfirmWeakPasswords : ComposerEvent
+    data object CancelWeakPasswords : ComposerEvent
     /** The app went to the background: save now, the process may be stopped. */
     data object Background : ComposerEvent
     data object Attach : ComposerEvent
@@ -335,7 +341,24 @@ fun ComposerScreen(
     }
     state.recipientKey?.let { RecipientKeySheet(it, onEvent) }
     state.schedule?.let { ScheduleSendDialog(it, onEvent) }
+    if (state.confirmWeakPasswords) WeakPasswordDialog(onEvent)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onEvent(ComposerEvent.Background) }
+}
+
+@Composable
+private fun WeakPasswordDialog(onEvent: (ComposerEvent) -> Unit) {
+    val cancel = { onEvent(ComposerEvent.CancelWeakPasswords) }
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(stringResource(R.string.composer_weak_password_title)) },
+        text = { Text(stringResource(R.string.composer_weak_password_message)) },
+        confirmButton = {
+            TextButton(onClick = { onEvent(ComposerEvent.ConfirmWeakPasswords) }) {
+                Text(stringResource(R.string.composer_weak_password_send))
+            }
+        },
+        dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

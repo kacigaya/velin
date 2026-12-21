@@ -111,6 +111,12 @@ bytes are the same.
    after the 2 second autosave delay. If the process dies before the first
    save returns, the draft can still exist twice.
 5. Passwords are not restored. The user types them again.
+6. A weak password asks for confirmation before a confidential external send,
+   as `SendMailModel.send` (`hasInsecurePasswords`,
+   `presharedPasswordNotStrongEnough_msg`). `passwordStrength` ports
+   `PasswordUtils.getPasswordStrength`. A strength below 64
+   (`PASSWORD_MIN_SECURE_VALUE`) is weak. The bad strings are the enabled sender
+   addresses, the account address, and the recipient's address and name.
 
 ## Attachments
 
@@ -149,7 +155,9 @@ cases each carry one file.
    the wrong key; cancel sends the right DELETE.
 3. Kotlin tests: password, schedule and undo options reach the native layer;
    new block reasons map; composer schedule range, undo receipt, confidential
-   rule, draft restore after process death and background save; reader cancel.
+   rule, draft restore after process death and background save, weak password
+   confirmation; password strength against the upstream cases; undo window
+   timer and failed cancel; reader cancel.
 4. Screenshot: `send_later_light.png` and `send_later_dark.png`.
 
 ## Pending live checks: UNVERIFIED

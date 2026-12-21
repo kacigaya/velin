@@ -76,6 +76,8 @@ sealed interface ComposerEffect {
 
 private class PendingFile(val id: String, val file: NewAttachment)
 
+private class WeakPasswordSend(val at: Instant?)
+
 /** An undoable send at [sentAt]: cancel [receipt] to stop it, then reopen the draft [draftId] (UI id). See [UndoSends]. */
 data class UndoSend(val receipt: SendReceipt, val draftId: String, val sentAt: Instant)
 
@@ -131,6 +133,8 @@ class ComposerViewModel(
     private val query = MutableStateFlow<String?>(null)
     private val sending = MutableStateFlow(false)
     private val schedule = MutableStateFlow<ScheduleUi?>(null)
+    /** A send waiting for the user to accept weak passwords; holds its send time, if scheduled. */
+    private val weakSend = MutableStateFlow<WeakPasswordSend?>(null)
     private val recipientKey = MutableStateFlow<RecipientKeyUi?>(null)
     /** Lowercase addresses whose fingerprint the user rejected. They block sending until removed. */
     private val rejected = MutableStateFlow(emptySet<String>())
@@ -150,8 +154,9 @@ class ComposerViewModel(
         combine(recipients, resolving, rejected, ::Triple),
         combine(confidential, passwords, combine(attachments, pending, uploading, ::Triple), ::Triple),
         suggestions,
-        combine(sending, recipientKey, schedule, ::Triple),
-    ) { (all, chosen), (fields, inFlight, rejectedKeys), (isConfidential, externalPasswords, files), suggested, (isSending, key, scheduling) ->
+        combine(sending, recipientKey, combine(schedule, weakSend, ::Pair), ::Triple),
+    ) { (all, chosen), (fields, inFlight, rejectedKeys), (isConfidential, externalPasswords, files), suggested, (isSending, key, dialogs) ->
+        val (scheduling, weak) = dialogs
         val (saved, picked, isUploading) = files
         val active = all.filter { it.enabled }
         val from = chosen ?: active.firstOrNull()
@@ -178,6 +183,7 @@ class ComposerViewModel(
                 inFlight.isEmpty() && passwordsComplete && !isSending,
             recipientKey = key,
             schedule = scheduling,
+            confirmWeakPasswords = weak != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ComposerUiState())
 
@@ -288,6 +294,11 @@ class ComposerViewModel(
             ComposerEvent.SendLater -> if (state.value.canSend) schedule.value = ScheduleUi(defaultSendAt().toEpochMilli())
             is ComposerEvent.ScheduleSend -> scheduleSend(event.at)
             ComposerEvent.CancelSchedule -> schedule.value = null
+            ComposerEvent.ConfirmWeakPasswords -> weakSend.value?.let {
+                weakSend.value = null
+                send(it.at, weakAccepted = true)
+            }
+            ComposerEvent.CancelWeakPasswords -> weakSend.value = null
             ComposerEvent.Background -> viewModelScope.launch { if (edited && !sending.value && hasContent()) report(save()) }
         }
     }
@@ -440,8 +451,12 @@ class ComposerViewModel(
         send(at)
     }
 
-    private fun send(sendAt: Instant? = null) {
+    private fun send(sendAt: Instant? = null, weakAccepted: Boolean = false) {
         if (!state.value.canSend || sending.value || rejected.value.isNotEmpty()) return
+        if (!weakAccepted && hasInsecurePasswords()) {
+            weakSend.value = WeakPasswordSend(sendAt)
+            return
+        }
         sending.value = true
         viewModelScope.launch {
             val saved = save()
@@ -472,6 +487,20 @@ class ComposerViewModel(
                     effectChannel.send(ComposerEffect.Failed(outcome.failure))
                 }
             }
+        }
+    }
+
+    /**
+     * SendMailModel.ts hasInsecurePasswords: a password of confidential external mail is weaker than
+     * [PASSWORD_MIN_SECURE_VALUE]. The user's own addresses and the recipient's address and name count as bad strings.
+     */
+    private fun hasInsecurePasswords(): Boolean {
+        if (!confidential.value) return false
+        val own = senders.value.filter { it.enabled }.map { it.address.address } + account.address.address
+        return recipients.value.values.flatten().filter { it.type == RecipientType.External && !it.invalid }.any { recipient ->
+            val password = passwords.value[recipient.address.address].orEmpty()
+            password.isNotEmpty() &&
+                passwordStrength(password, own + recipient.address.address + recipient.address.name) < PASSWORD_MIN_SECURE_VALUE
         }
     }
 

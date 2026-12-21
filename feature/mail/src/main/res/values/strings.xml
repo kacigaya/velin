@@ -122,6 +122,9 @@
     <string name="composer_external_password_help">This address is not a Tuta address. Share the password another way, not by mail.</string>
     <string name="composer_show_password">Show password</string>
     <string name="composer_password_for">Password for %1$s</string>
+    <string name="composer_weak_password_title">Weak password</string>
+    <string name="composer_weak_password_message">At least one of the entered passwords is not secure enough. Send the mail anyway?</string>
+    <string name="composer_weak_password_send">Send anyway</string>
     <string name="composer_resolving">Checking address</string>
     <string name="composer_key_changed">Encryption key changed</string>
 

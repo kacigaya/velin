@@ -517,6 +517,42 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun aWeakPasswordSendsOnlyAfterConfirmation() = runTest {
+        repo.resolved["friend@example.com"] = Recipient(Address("friend@example.com", "Friend"), RecipientType.External)
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("Friend", "friend@example.com")))
+        vm.onEvent(ComposerEvent.SetExternalPassword("friend@example.com", "friend1234"))
+        runCurrent()
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        assertTrue(vm.state.value.confirmWeakPasswords)
+        assertTrue(repo.sentDrafts.isEmpty())
+        vm.onEvent(ComposerEvent.CancelWeakPasswords)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertTrue(repo.sentDrafts.isEmpty())
+        vm.onEvent(ComposerEvent.Send)
+        vm.onEvent(ComposerEvent.ConfirmWeakPasswords)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertEquals(mapOf("friend@example.com" to "friend1234"), repo.sendOptions.single().externalPasswords)
+    }
+
+    @Test
+    fun aWeakPasswordNeedsNoConfirmationWithoutEncryption() = runTest {
+        repo.resolved["friend@example.com"] = Recipient(Address("friend@example.com"), RecipientType.External)
+        val vm = viewModel()
+        vm.onEvent(ComposerEvent.AddRecipient(RecipientField.To, RecipientUi("", "friend@example.com")))
+        vm.onEvent(ComposerEvent.SetExternalPassword("friend@example.com", "a"))
+        vm.onEvent(ComposerEvent.SetConfidential(false))
+        runCurrent()
+        vm.onEvent(ComposerEvent.Send)
+        runCurrent()
+        assertFalse(vm.state.value.confirmWeakPasswords)
+        assertEquals(1, repo.sentDrafts.size)
+    }
+
+    @Test
     fun mailWithoutExternalRecipientsIsAlwaysConfidential() = runTest {
         repo.resolved["lena@tuta.com"] = internal("lena@tuta.com")
         val vm = viewModel()
