@@ -87,8 +87,9 @@ each mail. Velin logs in once for each batch.
 8. **Sign-out.** The session delete sends `?pushIdentifier=` (as
    `LoginFacade.deleteSession`), so the server deletes the device's
    identifier with the session. Velin then forgets the user locally and
-   removes its notifications. Removing a saved account forgets the user
-   locally only.
+   removes its notifications. Removing a saved account does the same, as
+   `LoginViewModel.deleteCredentials`, but the session delete is best effort:
+   the account is removed locally also when the request fails.
 9. **TTL.** After 30 days without a check, Velin drops the stored
    `lastProcessedNotificationId`. Upstream also resets its alarms; Velin has
    none.
@@ -215,7 +216,8 @@ validation, and that an existing identifier is not created again.
    `notification` on new mail.
 3. The missed-notification download returns the new mail, and the next
    download with `lastProcessedNotificationId` no longer does.
-4. Sign-out deletes the identifier on the server.
+4. Sign-out and removal of a saved account delete the identifier on the
+   server.
 5. A user deleted from the push list in the official client gets 401 on SSE.
 6. Notification delay with the app in the background, after the process is
    frozen, and after a restart, on Android 15 with and without battery

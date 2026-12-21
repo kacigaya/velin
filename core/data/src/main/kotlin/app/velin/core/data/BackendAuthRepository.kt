@@ -269,15 +269,21 @@ internal class BackendAuthRepository(
             }
         }
     }
-    // Saved mail is deleted outside the lock: reads hold their own lock while they call read().
+    /**
+     * Saved mail is deleted outside the lock: reads hold their own lock while they call read(). LoginViewModel.ts
+     * deleteCredentials: the session and push identifier are deleted on the server too, as far as the network allows.
+     */
     override suspend fun removeSavedAccount(account: AccountId): Outcome<Unit> = withContext(Dispatchers.IO) {
         mutex.withLock {
             try {
+                val revoke = try { store.all().firstOrNull { it.user == account.value.value }?.let { it.token to pushIdentifier(it.user) } }
+                    catch (_: Exception) { null }
                 store.remove(account.value.value)
                 publishAccounts()
                 val closing = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
                 if (closing) reset()
                 if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
+                revoke?.let { (token, identifier) -> scope.launch { try { service.revoke(token, identifier) } catch (_: Exception) {} } }
                 Outcome.Success(Unit)
             } catch (_: Exception) { Outcome.Failed(Failure.Decryption) }
         }.also { if (it is Outcome.Success) forgetSavedMail(account) }

@@ -107,4 +107,12 @@ class BackendPushRepositoryTest {
         assertTrue(f.requests.last().url.endsWith("?pushIdentifier=id%2B%2F%3D"))
         assertEquals(RequestMethod.DELETE, f.requests.last().method)
     }
+
+    @Test fun removingASavedAccountDeletesThePushIdentifierWithTheSession() = runBlocking {
+        val f = Fixture()
+        assertEquals(Outcome.Success(Unit), f.auth.removeSavedAccount(account))
+        assertTrue(f.store.all().isEmpty())
+        assertTrue(f.requests.last().url.endsWith("?pushIdentifier=id%2B%2F%3D"))
+        assertEquals(RequestMethod.DELETE, f.requests.last().method)
+    }
 }
