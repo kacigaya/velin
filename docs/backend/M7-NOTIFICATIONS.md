@@ -29,7 +29,7 @@ The domain contract is in `core/domain/.../Push.kt`:
 
 ```kotlin
 interface PushRepository {
-    val activeAccount: Flow<AccountId?>
+    val accounts: Flow<List<AccountId>>
     val removedAccounts: Flow<AccountId>
     val changedMails: Flow<Pair<AccountId, MailId>>
     suspend fun register(account: AccountId, identifier: String): Outcome<Unit>
@@ -48,7 +48,7 @@ each mail. Velin logs in once for each batch.
 1. **Identifier.** The device identifier is base64 of 32 random bytes, as
    `WorkerFacade.generateSsePushIdentifier`. One identifier serves all
    accounts on the device.
-2. **Registration.** When an account becomes active, Velin calls the new
+2. **Registration.** For each signed-in account, Velin calls the new
    SDK export `MailFacade.velin_register_push`. It loads the user's
    `pushIdentifierList` and compares only the unencrypted `identifier` value,
    so identifiers of other devices are never decrypted. If none matches, it
@@ -110,11 +110,12 @@ the `push` shared preferences. App data is excluded from backup.
 The store keeps a list of users, and `SseProtocol.body` takes a list. The
 pinned release sends only the first user ID in `SseConnectData`, and Velin does
 the same. The server notifies by identifier, so mail for every registered user
-arrives over one connection. To add accounts:
+arrives over one connection.
 
-1. Call `PushRepository.register` for each signed-in account. The controller
-   already appends each new user to the store.
-2. `notices` and `act` already accept any saved account.
+1. `PushRepository.accounts` lists every signed-in account. The controller
+   registers each one that is not in the store yet, also when it is not open.
+   See [M8-MULTI-ACCOUNT.md](M8-MULTI-ACCOUNT.md).
+2. `notices` and `act` accept any saved account.
 3. Notifications are grouped per user, with one summary each.
 4. Check live whether the server accepts all users in `1355`. If it does, pass
    `target.users` instead of `take(1)` in `SseClient.run`.
