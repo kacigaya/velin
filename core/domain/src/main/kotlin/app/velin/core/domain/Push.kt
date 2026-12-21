@@ -2,9 +2,12 @@ package app.velin.core.domain
 
 import kotlinx.coroutines.flow.Flow
 
-/** What a new-mail notification shows. Plaintext: keep it out of logs and unencrypted storage. */
+/**
+ * What a new-mail notification shows. Plaintext: keep it out of logs and unencrypted storage. [trashedOrArchived] is
+ * true when the mail is in Trash or Archive.
+ */
 data class MailNotice(val id: MailId, val conversation: ConversationId, val sender: Address, val subject: String,
-    val unread: Boolean)
+    val unread: Boolean, val trashedOrArchived: Boolean = false)
 enum class NoticeAction { MarkRead, Archive, Trash }
 
 /** Backend side of push notifications. Works for every saved account, also when no account is signed in. */

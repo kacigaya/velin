@@ -132,15 +132,17 @@ arrives over one connection.
 4. The lock screen shows a public version with only "New mail", for each
    notification and for the summary. The receiving address is not shown
    there.
-5. Velin does not notify mail that is already read or deleted. Upstream does.
+5. Velin does not notify mail that is already read, deleted, or in Trash or
+   Archive. Upstream does. The folder check costs one folder list request for
+   each batch.
 6. Tap opens the app with the account and conversation ID. `MainActivity`
    is exported, so the IDs are checked against the ID alphabet. The app opens
    the conversation only when that account is signed in.
 7. Actions are explicit, immutable broadcasts to a receiver that is not
    exported. The notification goes away only after the action succeeds; the
    action has 9 s.
-8. A mail read, moved, or deleted while the app is connected loses its
-   notification: the event bus reports Mail updates and deletes, and Velin
+8. A mail read, deleted, or moved to Trash or Archive while the app is
+   connected loses its notification: the event bus reports Mail updates and deletes, and Velin
    checks the mail again. A missed-notification download checks only the new
    mails, so it does not hold the session for every shown notification. While
    the app is closed, or for an account that is not open, a notification of

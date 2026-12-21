@@ -22,6 +22,7 @@ class BackendPushRepositoryTest {
     private val account = AccountId(ElementId("user"))
     private val mail = MailId(EntityId(ListId("list"), ElementId("mail")))
     private val gone = MailId(EntityId(ListId("list"), ElementId("gone")))
+    private val trashed = MailId(EntityId(ListId("list"), ElementId("trashed")))
 
     private class Store(var saved: List<SavedCredentials>) : CredentialStore {
         override fun all() = saved
@@ -42,7 +43,8 @@ class BackendPushRepositoryTest {
         override suspend fun entries(list: String, cursor: String?) = emptyList<ReadEntry>()
         override suspend fun summary(id: ReadId): ReadSummary {
             if (id.element == "gone") throw SdkException(SdkFailure.NotFound)
-            return ReadSummary(id, ReadId("conv", "entry"), "ana@tuta.com", "Ana", "Hello", 0, true, false, true, 0, emptyList())
+            val sets = if (id.element == "trashed") listOf(ReadId("sets", "k3")) else listOf(ReadId("sets", "inbox"))
+            return ReadSummary(id, ReadId("conv", "entry"), "ana@tuta.com", "Ana", "Hello", 0, true, false, true, 0, sets)
         }
     }
 
@@ -63,9 +65,10 @@ class BackendPushRepositoryTest {
     @Test fun withoutASignedInSessionOneSessionServesTheCall() = runBlocking {
         val f = Fixture()
         f.auth.initialize()
-        val notices = f.push.notices(account, listOf(mail, gone, mail))
-        assertEquals(Outcome.Success(listOf(MailNotice(mail, ConversationId(EntityId(ListId("conv"), ElementId("entry"))),
-            Address("ana@tuta.com", "Ana"), "Hello", true))), notices)
+        val notices = f.push.notices(account, listOf(mail, gone, mail, trashed))
+        val conversation = ConversationId(EntityId(ListId("conv"), ElementId("entry")))
+        assertEquals(Outcome.Success(listOf(MailNotice(mail, conversation, Address("ana@tuta.com", "Ana"), "Hello", true),
+            MailNotice(trashed, conversation, Address("ana@tuta.com", "Ana"), "Hello", true, trashedOrArchived = true))), notices)
         assertEquals(1 to 1, f.opened to f.closed)
         assertEquals(Outcome.Success(Unit), f.push.register(account, "identifier"))
         assertEquals("Velin Android", f.reader.registered.single().second)

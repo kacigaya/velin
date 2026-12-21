@@ -93,8 +93,8 @@ class PushNotificationsTest {
     private fun TestScope.push() = PushNotifications(context, repository, store, server, MailNotifier(context),
         CoroutineScope(StandardTestDispatcher(testScheduler)), jobs, { false }, { 1_000 }, StandardTestDispatcher(testScheduler))
 
-    private fun notice(id: MailId, unread: Boolean = true) =
-        MailNotice(id, ConversationId(EntityId(ListId("conv"), ElementId(id.value.element.value))), Address("ana@tuta.com", "Ana"), "Hello", unread)
+    private fun notice(id: MailId, unread: Boolean = true, trashed: Boolean = false) =
+        MailNotice(id, ConversationId(EntityId(ListId("conv"), ElementId(id.value.element.value))), Address("ana@tuta.com", "Ana"), "Hello", unread, trashed)
 
     @Test
     fun aSignedInAccountRegistersOnceWithOneIdentifier() = runTest {
@@ -226,13 +226,15 @@ class PushNotificationsTest {
     }
 
     @Test
-    fun aMailReadElsewhereLosesItsNotification() = runTest {
+    fun aMailReadOrTrashedElsewhereLosesItsNotification() = runTest {
         val push = push()
         MailNotifier(context).show("user1", "me@tuta.com", mail("m"), notice(mail("m")))
-        repository.notices = { ids -> Outcome.Success(ids.map { notice(it, unread = false) }) }
+        MailNotifier(context).show("user1", "me@tuta.com", mail("t"), notice(mail("t")))
+        repository.notices = { ids -> Outcome.Success(ids.map { notice(it, unread = it == mail("t"), trashed = it == mail("t")) }) }
         push.start()
         advanceUntilIdle()
         repository.changedMails.emit(account to mail("m"))
+        repository.changedMails.emit(account to mail("t"))
         advanceUntilIdle()
         assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
     }

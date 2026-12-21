@@ -36,13 +36,20 @@ internal class BackendPushRepository(
         Unit
     }
 
+    /** MailSetKind (entities/tutanota/Utils.ts): TRASH 3, ARCHIVE 4. */
     override suspend fun notices(account: AccountId, mails: List<MailId>): Outcome<List<MailNotice>> = read(account) { sdk ->
-        mails.distinct().mapNotNull { id ->
+        val found = mails.distinct().mapNotNull { id ->
             val mail = try { sdk.summary(id.read()) }
             catch (e: SdkException) { if (e.failure == SdkFailure.NotFound) return@mapNotNull null else throw e }
             require(mail.id == id.read())
+            id to mail
+        }
+        val away: Set<ReadId> = if (found.isEmpty()) emptySet() else try {
+            sdk.folders().filter { it.kind == 3L || it.kind == 4L }.mapTo(HashSet()) { it.id }
+        } catch (_: SdkException) { emptySet() }
+        found.map { (id, mail) ->
             MailNotice(id, ConversationId(mail.conversationEntry.domain()), Address(mail.senderAddress, mail.senderName),
-                mail.subject, mail.unread)
+                mail.subject, mail.unread, mail.sets.any { it in away })
         }
     }
 

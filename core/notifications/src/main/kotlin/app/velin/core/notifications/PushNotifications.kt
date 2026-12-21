@@ -230,8 +230,8 @@ class PushNotifications internal constructor(
 
     /**
      * TutanotaNotificationsHandler.kt:246-339 and LocalNotificationsFacade.sendEmailNotifications. Without metadata the
-     * notification says only "New mail", as upstream. Velin skips mail that is already read or gone. Only the new
-     * mails are checked here; [recheck] removes notifications of mail read since.
+     * notification says only "New mail", as upstream. Velin skips mail that is already read, gone, or in Trash or
+     * Archive. Only the new mails are checked here; [recheck] removes notifications of mail read since.
      */
     private suspend fun show(missed: MissedNotification) {
         val users = store.read().users
@@ -245,7 +245,7 @@ class PushNotifications internal constructor(
                         val notice = mail.mail?.let { notices[it] }
                         when {
                             mail.mail == null -> notifier.show(user, mail.address, null, null)
-                            notice?.unread == true -> notifier.show(user, mail.address, mail.mail, notice)
+                            notice?.wanted == true -> notifier.show(user, mail.address, mail.mail, notice)
                             mail.mail in shown -> notifier.cancel(user, mail.mail)
                         }
                     }
@@ -255,12 +255,14 @@ class PushNotifications internal constructor(
         }
     }
 
-    /** A mail read, moved or deleted in the open app loses its notification. */
+    /** A mail read, deleted, or moved to Trash or Archive in the open app loses its notification. */
     private suspend fun recheck(account: AccountId, mail: MailId) {
         if (mail !in notifier.shown(account.value.value)) return
         val result = repository.notices(account, listOf(mail))
-        if (result is Outcome.Success && result.value.none { it.id == mail && it.unread }) notifier.cancel(account.value.value, mail)
+        if (result is Outcome.Success && result.value.none { it.id == mail && it.wanted }) notifier.cancel(account.value.value, mail)
     }
+
+    private val MailNotice.wanted get() = unread && !trashedOrArchived
 
     /** NetworkObserver.kt: a returning network restarts a stopped connection. */
     private fun watchNetwork() {
