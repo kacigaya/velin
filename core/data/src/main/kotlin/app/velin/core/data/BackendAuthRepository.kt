@@ -164,8 +164,8 @@ internal class BackendAuthRepository(
                     mutableState.value = AuthState.Active(account(c))
                     if (replaced.isNotEmpty()) scope.launch {
                         for ((old, identifier) in replaced) {
-                            try { service.revoke(old.token, identifier) } catch (_: Exception) {}
                             if (old.user != c.user) forgetSavedMail(account(old).id)
+                            try { service.revoke(old.token, identifier) } catch (_: Exception) {}
                         }
                     }
                 }
