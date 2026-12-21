@@ -14,6 +14,7 @@ import java.security.ProviderException
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,11 +48,12 @@ class PushNotificationsTest {
         override val changedMails = MutableSharedFlow<Pair<AccountId, MailId>>(extraBufferCapacity = 4)
         val registered = mutableListOf<String>()
         val registeredAccounts = mutableListOf<AccountId>()
+        var beforeRegister: suspend () -> Unit = {}
         var notices: (List<MailId>) -> Outcome<List<MailNotice>> = { Outcome.Success(emptyList()) }
         val noticed = mutableListOf<List<MailId>>()
         val actions = mutableListOf<NoticeAction>()
         override suspend fun register(account: AccountId, identifier: String): Outcome<Unit> {
-            registered += identifier; registeredAccounts += account; return Outcome.Success(Unit)
+            beforeRegister(); registered += identifier; registeredAccounts += account; return Outcome.Success(Unit)
         }
         override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails).also { noticed.add(mails) }
         override suspend fun act(account: AccountId, mail: MailId, action: NoticeAction): Outcome<Unit> {
@@ -131,6 +133,36 @@ class PushNotificationsTest {
         assertEquals(listOf("user2"), store.read().users)
         assertEquals(repository.registered[0], push.identifier("user2"))
         assertNull(push.identifier("user1"))
+    }
+
+    @Test
+    fun aSignOutDuringRegistrationIsNotStored() = runTest {
+        repository.beforeRegister = {
+            repository.beforeRegister = {}
+            delay(1)
+            repository.accounts.value = emptyList()
+            repository.removedAccounts.emit(account)
+            delay(1)
+        }
+        push().start()
+        repository.accounts.value = listOf(account)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), store.read().users)
+    }
+
+    @Test
+    fun aForgetDuringRegistrationRegistersAgain() = runTest {
+        repository.beforeRegister = {
+            repository.beforeRegister = {}
+            delay(1)
+            repository.removedAccounts.emit(account)
+            delay(1)
+        }
+        push().start()
+        repository.accounts.value = listOf(account)
+        advanceUntilIdle()
+        assertEquals(2, repository.registered.size)
+        assertEquals(listOf("user1"), store.read().users)
     }
 
     @Test

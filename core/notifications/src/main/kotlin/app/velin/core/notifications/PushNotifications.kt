@@ -10,6 +10,7 @@ import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -71,6 +72,7 @@ class PushNotifications internal constructor(
     private val checks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val downloads = Channel<Unit>(Channel.CONFLATED)
     private val registering = Mutex()
+    private val forgets = AtomicInteger()
     @Volatile private var accounts: List<AccountId> = emptyList()
     private var started = false
 
@@ -164,13 +166,17 @@ class PushNotifications internal constructor(
         }
     }
 
-    /** NativePushServiceApp.ts:48-60: each signed-in account registers once. A failure retries at the next start. */
+    /**
+     * NativePushServiceApp.ts:48-60: each signed-in account registers once. A failure retries at the next start. A
+     * sign-out or other [forget] during the call drops the result, and the next call registers again.
+     */
     private suspend fun register() = registering.withLock {
         for (account in accounts) {
             if (!enabledState.value || account.value.value in store.read().users) continue
+            val forgot = forgets.get()
             val state = store.update { it.copy(identifier = it.identifier ?: newIdentifier()) }
-            if (repository.register(account, state.identifier!!) is Outcome.Success && account in accounts) {
-                store.update { it.copy(users = it.users + account.value.value) }
+            if (repository.register(account, state.identifier!!) is Outcome.Success && account in repository.accounts.first()) {
+                store.update { if (forgets.get() != forgot) it else it.copy(users = it.users + account.value.value) }
             }
         }
         refresh()
@@ -185,6 +191,7 @@ class PushNotifications internal constructor(
 
     /** TutanotaNotificationsHandler.kt:358-368: a refused user, a sign-out or a removed account. */
     private fun forget(user: String) {
+        forgets.incrementAndGet()
         store.update { it.copy(users = it.users - user) }
         notifier.cancelAccount(user)
         refresh()
