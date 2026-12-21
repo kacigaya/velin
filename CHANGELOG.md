@@ -3,6 +3,37 @@
 All 0.x versions are pre-releases. Entries follow the Git tags. See the
 [roadmap](ROADMAP.md) for planned work.
 
+## Unreleased
+
+### Sending
+
+- Send mail to addresses outside Tuta, with or without a password. A weak password asks you to confirm.
+- Schedule mail with "Send later", and cancel a scheduled mail.
+- Undo a send for 10 seconds.
+- An open draft comes back after Android closes the app.
+
+### Notifications
+
+- New mail shows a notification while Velin is in the background and after a restart, without Google Play services.
+- Notifications show sender and subject, open the mail on tap, and offer Mark as read, Archive and Move to trash.
+- Settings → Notifications → New mail turns them on or off.
+
+### Search and contacts
+
+- Search is back: search saved mail by subject, names, addresses and the text of opened mail, also offline. "Load older mail" reaches further back.
+- The composer suggests recipients from your Tuta contacts and from saved mail.
+
+### Mail settings
+
+- Choose a default, custom or no signature. Velin adds it to new mail, replies and forwards.
+- Edit the sender name of each address and choose the default sender.
+- Create and delete inbox rules. Velin moves matching new mail while it runs.
+
+### Accounts
+
+- Several Tuta accounts can stay signed in. Switch between them from the folder pane or Settings without a password.
+- Add an account from the app, and sign out of each account on its own.
+
 ## 0.9.0-alpha.3
 
 ### Inbox

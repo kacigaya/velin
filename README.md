@@ -43,7 +43,7 @@
 
 </details>
 
-Velin is alpha software. It has no new-mail notification yet, and it cannot send to addresses outside Tuta. See the [roadmap](ROADMAP.md) for what works now and what comes next.
+Velin is alpha software. Sending to addresses outside Tuta, notifications, search, mail settings and multiple accounts are new and not yet checked against a live account. See the [roadmap](ROADMAP.md) for what works now and what comes next.
 
 > [!NOTE]
 > Velin is an independent open-source project. It is not affiliated with, endorsed by, or connected to Tuta GmbH.
