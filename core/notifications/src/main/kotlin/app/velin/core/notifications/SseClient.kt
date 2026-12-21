@@ -69,8 +69,9 @@ internal class SseClient(
         while (true) {
             if (!listener.onConnecting()) { listener.onStopped(); return }
             val timeout = timeoutSeconds()
-            val opened = try { withContext(io) { server.open(url, timeout) } }
-                catch (e: CancellationException) { throw e }
+            var late: SseOpen? = null
+            val opened = try { withContext(io) { server.open(url, timeout).also { late = it } } }
+                catch (e: CancellationException) { (late as? SseOpen.Stream)?.stream?.close(); throw e }
                 catch (_: Exception) { SseOpen.Failed }
             when (opened) {
                 SseOpen.Unauthorized -> { listener.onUnauthorized(target); return }

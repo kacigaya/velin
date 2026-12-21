@@ -89,6 +89,22 @@ class SseClientTest {
     }
 
     @Test
+    fun aDisconnectDuringOpenClosesTheOpenedStream() = runTest {
+        val stream = Lines(mutableListOf("data: notification"))
+        lateinit var client: SseClient
+        val server = Server(mutableListOf({ client.disconnect(); SseOpen.Stream(stream) }))
+        val events = Events()
+        client = SseClient(CoroutineScope(StandardTestDispatcher(testScheduler)), server, "https://app.tuta.com", events, { true }, { 90 },
+            io = StandardTestDispatcher(testScheduler))
+        client.connect(target)
+        advanceUntilIdle()
+        assertTrue(stream.closed)
+        assertEquals(listOf("connecting"), events.log)
+        assertEquals(1, server.urls.size)
+        assertFalse(client.running)
+    }
+
+    @Test
     fun aSecondUserKeepsTheConnectionAndANewIdentifierRestartsIt() = runTest {
         val server = Server(mutableListOf({ SseOpen.Stream(Lines(mutableListOf())) }))
         val events = Events()
