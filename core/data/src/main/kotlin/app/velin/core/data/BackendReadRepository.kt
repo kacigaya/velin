@@ -47,7 +47,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         val contacts = mutableListOf<Address>()
         // Contacts load once per session and again after a contact event. A failed load retries after CONTACT_RETRY.
         var contactsChanged = true
-        var contactsCheckedAt: Instant? = null
+        var contactsFailedAt: Instant? = null
         // Moves on each save, so open searches run again on changed mail.
         val revision = MutableStateFlow(0L)
     }
@@ -89,7 +89,7 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
                     state.clearChanges()
                     state.contacts.clear()
                     state.contactsChanged = true
-                    state.contactsCheckedAt = null
+                    state.contactsFailedAt = null
                 }
             }
             cache.listFiles()?.filter { it.name.startsWith("attachment-") && it.name.endsWith(".bin") }?.forEach { it.delete() }
@@ -812,8 +812,8 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
         if (searchTerms(query).isEmpty()) { emit(emptyList()); return@flow }
         val sources = io(account) {
             val state = this@BackendReadRepository.account(account)
-            val checked = state.contactsCheckedAt
-            if (state.contactsChanged && (checked == null || checked < now().minus(CONTACT_RETRY)) &&
+            val failed = state.contactsFailedAt
+            if (state.contactsChanged && (failed == null || failed < now().minus(CONTACT_RETRY)) &&
                 refreshContacts(account, state)) save(account)
             val seen = state.summaries.values.flatMap { it.heading } +
                 state.messages.values.flatMap { listOf(it.from) + it.to + it.cc + it.bcc + it.replyTo }
@@ -826,8 +826,8 @@ class BackendReadRepository internal constructor(private val source: MailReadSou
     }
     /** Read only. Upstream ContactModel keeps contacts in its entity cache; Velin keeps their addresses in the offline store. */
     private suspend fun refreshContacts(account: AccountId, state: AccountCache): Boolean {
-        state.contactsCheckedAt = now()
-        val result = source.contacts(account) as? Outcome.Success ?: return false
+        val result = source.contacts(account) as? Outcome.Success ?: run { state.contactsFailedAt = now(); return false }
+        state.contactsFailedAt = null
         state.contacts.clear()
         state.contacts.addAll(result.value)
         state.contactsChanged = false

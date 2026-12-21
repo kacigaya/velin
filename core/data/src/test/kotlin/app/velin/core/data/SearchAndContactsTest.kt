@@ -26,12 +26,14 @@ class SearchAndContactsTest {
     private class Source(val pages: Map<FolderId, List<MailPage>>) : MailReadSource {
         var offline = false
         var contactCalls = 0
+        var contactsBlock: (suspend () -> Unit)? = null
         var contacts = listOf(Address("ada@example.invalid", "Ada Lovelace"))
         val bodies = mutableMapOf<MailId, String>()
         val messages = mutableMapOf<MailId, MailMessage>()
         val requested = mutableListOf<Pair<FolderId, PageCursor?>>()
         override suspend fun contacts(account: AccountId): Outcome<List<Address>> {
             contactCalls++
+            contactsBlock?.invoke()
             return if (offline) Outcome.Failed(Failure.Offline) else Outcome.Success(contacts)
         }
         override suspend fun mailbox(account: AccountId): Outcome<MailboxSnapshot> = if (offline) Outcome.Failed(Failure.Offline)
@@ -231,6 +233,22 @@ class SearchAndContactsTest {
         source.offline = true
         withRepository(source, store) { repo ->
             assertEquals(listOf("adele@example.invalid"), repo.suggestRecipients(account, "adele").first().map { it.address.address })
+        }
+    }
+
+    @Test fun cancelledSuggestionDoesNotDelayContacts() {
+        val source = Source(mapOf(inbox.id to listOf(MailPage(emptyList(), null))))
+        val entered = CompletableDeferred<Unit>()
+        source.contactsBlock = { entered.complete(Unit); awaitCancellation() }
+        withRepository(source) { repo ->
+            coroutineScope {
+                val first = launch { repo.suggestRecipients(account, "ad").first() }
+                entered.await()
+                first.cancelAndJoin()
+            }
+            source.contactsBlock = null
+            assertEquals(listOf("ada@example.invalid"), repo.suggestRecipients(account, "ada").first().map { it.address.address })
+            assertEquals(2, source.contactCalls)
         }
     }
 
