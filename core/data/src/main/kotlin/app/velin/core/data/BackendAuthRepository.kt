@@ -275,8 +275,9 @@ internal class BackendAuthRepository(
             try {
                 store.remove(account.value.value)
                 publishAccounts()
-                if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
-                if (mutableState.value !is AuthState.Active && pending == null) credentials()
+                val closing = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
+                if (closing) reset()
+                if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
                 Outcome.Success(Unit)
             } catch (_: Exception) { Outcome.Failed(Failure.Decryption) }
         }.also { if (it is Outcome.Success) forgetSavedMail(account) }
@@ -289,8 +290,9 @@ internal class BackendAuthRepository(
                 if (c != null) service.revoke(c.token, pushIdentifier(c.user))
                 store.remove(account.value.value)
                 publishAccounts()
-                if ((mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account) reset()
-                if (mutableState.value !is AuthState.Active && pending == null) credentials()
+                val closing = (mutableState.value as? AuthState.Active)?.account?.id == account || resuming == account
+                if (closing) reset()
+                if ((closing || mutableState.value !is AuthState.Active) && pending == null) credentials()
                 Outcome.Success(Unit)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { Outcome.Failed(when (authError(e)) {

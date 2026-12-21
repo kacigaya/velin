@@ -190,6 +190,7 @@ class BackendAuthRepositoryTest {
             f.offline = false
             assertEquals(Outcome.Success(Unit), f.repo.signOut(account))
             assertTrue(f.store.all().isEmpty())
+            assertTrue(f.repo.state.value is AuthState.Credentials)
             val revoke = f.requests.last()
             assertEquals("$token", revoke.headers["accessToken"])
             assertTrue(revoke.url.contains("/rest/sys/Session/O0yKEOU-1B-0/jlv3AEmnv8rvtZe38u2dk-U1kzxpkMXWNusNz-NhnMI"))
