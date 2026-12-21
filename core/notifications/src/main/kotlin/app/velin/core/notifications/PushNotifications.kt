@@ -113,7 +113,7 @@ class PushNotifications internal constructor(
                 scope.launch { while (true) { downloads.receive(); survive { download() }; checks.tryEmit(Unit) } }
                 scope.launch {
                     enabledState.collect { enabled ->
-                        survive { if (enabled) { jobs.schedule(); register() } else { jobs.cancel(); sse.disconnect() } }
+                        survive { if (enabled) register() else refresh() }
                     }
                 }
                 watchNetwork()
@@ -185,8 +185,12 @@ class PushNotifications internal constructor(
     private fun refresh() {
         val state = store.read()
         if (enabledState.value && state.identifier != null && state.users.isNotEmpty()) {
+            jobs.schedule()
             sse.connect(SseTarget(state.identifier, state.users))
-        } else sse.disconnect()
+        } else {
+            jobs.cancel()
+            sse.disconnect()
+        }
     }
 
     /** TutanotaNotificationsHandler.kt:358-368: a refused user, a sign-out or a removed account. */

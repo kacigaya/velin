@@ -151,7 +151,8 @@ periodic job. Velin does the same, without a foreground service:
 
 1. A persisted periodic job (15 minutes, any network) wakes the process. The
    job connects if needed, downloads missed notifications once, then finishes,
-   at most after 2 minutes.
+   at most after 2 minutes. The job is scheduled after the first successful
+   registration and cancelled when no user is registered.
 2. `BOOT_COMPLETED` schedules a one-time job, so Velin connects soon after a
    restart. The periodic job also survives restarts.
 3. While the process lives, the connection stays open and new mail notifies
@@ -189,7 +190,8 @@ No foreground service type is needed.
   (server-set).
 - Reconnects back off randomly and stop after three failures or without a
   network.
-- The Settings switch cancels the jobs and closes the connection.
+- The Settings switch cancels the jobs and closes the connection. Without a
+  registered user, no job is scheduled.
 
 ## Checks
 

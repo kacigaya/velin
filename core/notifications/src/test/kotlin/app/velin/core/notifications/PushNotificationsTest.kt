@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -69,10 +70,10 @@ class PushNotificationsTest {
         }
     }
     private class Jobs : PushNotifications.Jobs {
-        var scheduled = 0
-        override fun schedule() { scheduled++ }
+        var scheduled = false
+        override fun schedule() { scheduled = true }
         override fun runNow() {}
-        override fun cancel() { scheduled = 0 }
+        override fun cancel() { scheduled = false }
     }
 
     private val repository = Repository()
@@ -108,10 +109,11 @@ class PushNotificationsTest {
         assertEquals(listOf("user1"), store.read().users)
         assertEquals(repository.registered[0], push.identifier("user1"))
         assertNull(push.identifier("other"))
-        assertEquals(1, jobs.scheduled)
+        assertTrue(jobs.scheduled)
         repository.removedAccounts.emit(account)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), store.read().users)
+        assertFalse(jobs.scheduled)
     }
 
     @Test
@@ -148,6 +150,7 @@ class PushNotificationsTest {
         repository.accounts.value = listOf(account)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), store.read().users)
+        assertFalse(jobs.scheduled)
     }
 
     @Test
@@ -290,11 +293,15 @@ class PushNotificationsTest {
         val push = push()
         push.start()
         advanceUntilIdle()
+        assertFalse(jobs.scheduled)
+        repository.accounts.value = listOf(account)
+        advanceUntilIdle()
+        assertTrue(jobs.scheduled)
         push.setEnabled(false)
         advanceUntilIdle()
-        assertEquals(0, jobs.scheduled)
+        assertFalse(jobs.scheduled)
         push.setEnabled(true)
         advanceUntilIdle()
-        assertEquals(1, jobs.scheduled)
+        assertTrue(jobs.scheduled)
     }
 }
