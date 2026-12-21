@@ -190,6 +190,12 @@ class PushNotificationsTest {
         assertEquals("me@tuta.com", shown.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT).toString())
         assertEquals(3, shown.actions.size)
         assertEquals(NotificationCompat.VISIBILITY_PRIVATE, shown.visibility)
+        val summary = manager.activeNotifications.first { it.tag == "summary:user1" }.notification
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, summary.visibility)
+        for (public in listOf(shown.publicVersion, summary.publicVersion)) {
+            assertEquals("New mail", public.extras.getString(NotificationCompat.EXTRA_TITLE))
+            assertNull(public.extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT))
+        }
     }
 
     @Test

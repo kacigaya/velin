@@ -129,7 +129,9 @@ arrives over one connection.
 3. Title: sender name, or address. Text: subject. Subtext: the receiving
    address. Without metadata (offline, decryption failure) the text is only
    "New mail", as upstream.
-4. The lock screen shows a public version with only "New mail".
+4. The lock screen shows a public version with only "New mail", for each
+   notification and for the summary. The receiving address is not shown
+   there.
 5. Velin does not notify mail that is already read or deleted. Upstream does.
 6. Tap opens the app with the account and conversation ID. `MainActivity`
    is exported, so the IDs are checked against the ID alphabet. The app opens

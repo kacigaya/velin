@@ -47,7 +47,6 @@ internal class MailNotifier(private val context: Context) {
         val public = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.push_mail)
             .setContentTitle(generic)
-            .setSubText(recipient.ifEmpty { null })
             .build()
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.push_mail)
@@ -78,6 +77,8 @@ internal class MailNotifier(private val context: Context) {
             .setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
             .setContentIntent(openIntent(SUMMARY + account, account, null))
             .build())
     }
