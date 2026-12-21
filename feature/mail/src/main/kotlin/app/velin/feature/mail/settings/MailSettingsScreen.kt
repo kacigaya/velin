@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -131,16 +135,11 @@ private fun LazyListScope.signaturePage(state: MailSettingsUiState, onEvent: (Ma
             Triple(SignatureType.None, R.string.signature_none, R.string.signature_none_summary),
         )
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SettingsGroup(title = stringResource(R.string.signature_type)) {
+            SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.signature_type)) {
                 options.forEachIndexed { index, (option, label, summary) ->
-                    SettingsRow(
-                        title = stringResource(label),
-                        summary = stringResource(summary),
-                        index = index,
-                        count = options.size,
-                        trailing = { RadioButton(selected = type == option, onClick = null) },
-                        onClick = { type = option },
-                    )
+                    RadioRow(stringResource(label), type == option, index, options.size, summary = stringResource(summary)) {
+                        type = option
+                    }
                 }
             }
             if (type == SignatureType.Custom) {
@@ -165,16 +164,11 @@ private fun LazyListScope.signaturePage(state: MailSettingsUiState, onEvent: (Ma
 private fun LazyListScope.sendersPage(state: MailSettingsUiState, onEvent: (MailSettingsEvent) -> Unit) {
     val own = state.senders.filter { it.editable }
     if (own.isNotEmpty()) item {
-        SettingsGroup(title = stringResource(R.string.senders_default)) {
+        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.senders_default)) {
             own.forEachIndexed { index, sender ->
-                SettingsRow(
-                    title = sender.address,
-                    index = index,
-                    count = own.size,
-                    enabled = !state.saving,
-                    trailing = { RadioButton(selected = sender.address == state.defaultSender, onClick = null) },
-                    onClick = { if (sender.address != state.defaultSender) onEvent(MailSettingsEvent.SetDefaultSender(sender.address)) },
-                )
+                RadioRow(sender.address, sender.address == state.defaultSender, index, own.size, enabled = !state.saving) {
+                    if (sender.address != state.defaultSender) onEvent(MailSettingsEvent.SetDefaultSender(sender.address))
+                }
             }
         }
     }
@@ -201,6 +195,22 @@ private fun LazyListScope.sendersPage(state: MailSettingsUiState, onEvent: (Mail
         }
     }
     item { Note(stringResource(R.string.senders_aliases_note)) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RadioRow(title: String, selected: Boolean, index: Int, count: Int, enabled: Boolean = true, summary: String? = null,
+    onSelect: () -> Unit) {
+    SettingsRow(
+        title = title,
+        modifier = Modifier.clip(ListItemDefaults.segmentedShapes(index, count).shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
+        summary = summary,
+        index = index,
+        count = count,
+        enabled = enabled,
+        trailing = { RadioButton(selected = selected, onClick = null) },
+    )
 }
 
 @Composable
