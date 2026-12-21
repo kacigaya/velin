@@ -201,10 +201,14 @@ No foreground service type is needed.
 ## Checks
 
 Offline unit tests cover the SSE body and line parser, URL encoding, missed
-notification parsing and ID validation, the reconnect state machine, the
-encrypted store, registration, missed-mail display, the generic notification,
-removal on read elsewhere, unauthorized handling, quick actions, tap intents,
-and the Settings switch. Rust tests cover the push identifier fields, input
+notification parsing and ID validation, the reconnect state machine, a
+disconnect during the open, the encrypted store, a failed store write,
+registration, a sign-out or forget during registration, missed-mail display,
+the generic notification and the lock-screen version, a download that checks
+only new mail, removal on read or trash elsewhere, unauthorized, suspended,
+and rejected downloads, quick actions and a failed one, tap intents, the
+Settings switch, the jobs without a registered user, and the
+`?pushIdentifier=` session delete on sign-out and on removal. Rust tests cover the push identifier fields, input
 validation, and that an existing identifier is not created again.
 `m7-artifacts.sha256` records the libraries built with the push overlay.
 

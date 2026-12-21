@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,20 +54,22 @@ class PushNotificationsTest {
         var notices: (List<MailId>) -> Outcome<List<MailNotice>> = { Outcome.Success(emptyList()) }
         val noticed = mutableListOf<List<MailId>>()
         val actions = mutableListOf<NoticeAction>()
+        var actResult: Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun register(account: AccountId, identifier: String): Outcome<Unit> {
             beforeRegister(); registered += identifier; registeredAccounts += account; return Outcome.Success(Unit)
         }
         override suspend fun notices(account: AccountId, mails: List<MailId>) = notices(mails).also { noticed.add(mails) }
         override suspend fun act(account: AccountId, mail: MailId, action: NoticeAction): Outcome<Unit> {
-            actions += action; return Outcome.Success(Unit)
+            actions += action; return actResult
         }
     }
     private class Server : PushServer {
         var missed: MissedResult = MissedResult.None
+        val first = mutableListOf<MissedResult>()
         val lastProcessed = mutableListOf<String?>()
         override fun open(url: String, timeoutSeconds: Long) = SseOpen.Failed
         override fun missed(url: String, user: String, lastProcessed: String?): MissedResult {
-            this.lastProcessed += lastProcessed; return missed
+            this.lastProcessed += lastProcessed; return first.removeFirstOrNull() ?: missed
         }
     }
     private class Jobs : PushNotifications.Jobs {
@@ -257,6 +260,35 @@ class PushNotificationsTest {
     }
 
     @Test
+    fun aSuspendedDownloadWaitsAndTriesAgain() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1"), lastProcessed = "old", lastCheckMillis = 1_000) }
+        server.first += MissedResult.Suspended(5)
+        server.missed = MissedResult.Found("""{"1702":[],"1722":"last"}""")
+        push().runJob {}
+        advanceUntilIdle()
+        assertEquals(listOf("old", "old"), server.lastProcessed)
+        assertTrue(currentTime >= 6_000)
+        assertEquals("last", store.read().lastProcessed)
+    }
+
+    @Test
+    fun aRejectedOrStillSuspendedDownloadStopsAndKeepsTheUser() = runTest {
+        store.update { it.copy(identifier = "id", users = listOf("user1"), lastProcessed = "old", lastCheckMillis = 1_000) }
+        server.missed = MissedResult.Rejected
+        val push = push()
+        push.runJob {}
+        advanceUntilIdle()
+        assertEquals(1, server.lastProcessed.size)
+        server.missed = MissedResult.Suspended(0)
+        push.runJob {}
+        advanceUntilIdle()
+        assertEquals(1 + 4, server.lastProcessed.size)
+        assertEquals("old", store.read().lastProcessed)
+        assertEquals(1_000L, store.read().lastCheckMillis)
+        assertEquals(listOf("user1"), store.read().users)
+    }
+
+    @Test
     fun anUnauthorizedDownloadForgetsTheUser() = runTest {
         store.update { it.copy(identifier = "id", users = listOf("user1")) }
         server.missed = MissedResult.Unauthorized
@@ -278,6 +310,19 @@ class PushNotificationsTest {
         assertTrue(done)
         assertEquals(listOf(NoticeAction.Archive), repository.actions)
         assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aFailedQuickActionKeepsTheNotification() = runTest {
+        val push = push()
+        repository.actResult = Outcome.Failed(Failure.Offline)
+        MailNotifier(context).show("user1", "me@tuta.com", mail("m"), notice(mail("m")))
+        var done = false
+        push.act(NoticeRequest("user1", mail("m"), NoticeAction.Trash)) { done = true }
+        advanceUntilIdle()
+        assertTrue(done)
+        assertEquals(listOf(NoticeAction.Trash), repository.actions)
+        assertEquals(setOf("mail:user1:list/m", "summary:user1"), manager.activeNotifications.map { it.tag }.toSet())
     }
 
     @Test
