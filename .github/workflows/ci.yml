@@ -25,6 +25,8 @@ jobs:
 
       - name: Set up build
         uses: ./.github/actions/setup-build
+        with:
+          reuse-native-sdk: "true"
 
       - name: Test Rust overlay
         run: tools/backend/test-read-overlay.sh

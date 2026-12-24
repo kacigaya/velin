@@ -3,30 +3,10 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out="$root/core/sdk/build/native"
 ref=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$root/tools/backend/upstream.json")
-tag=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag"])' "$root/tools/backend/upstream.json")
-reference=${TUTA_REFERENCE:?Set TUTA_REFERENCE to a tutanota checkout that has the pinned release tag}
-[[ $(git -C "$reference" rev-parse "$tag^{commit}") == "$ref" ]] || { echo 'Release tag does not match pin' >&2; exit 1; }
 [[ $(rustc --version) == "rustc 1.97.1 "* ]] || { echo 'Rust 1.97.1 required' >&2; exit 1; }
-rm -rf "$out/source" "$out/artifacts"
-mkdir -p "$out/source" "$out/artifacts"
-# Export tracked source only. Never modify the reference checkout.
-git -C "$reference" archive "$ref" | tar -x -C "$out/source"
-python3 "$root/tools/backend/check-pin.py" "$out/source"
-cat "$root/tools/backend/overlay/mail_read.rs" >> "$out/source/tuta-sdk/rust/sdk/src/mail_facade.rs"
-cat "$root/tools/backend/overlay/mail_compose.rs" >> "$out/source/tuta-sdk/rust/sdk/src/mail_facade.rs"
-python3 "$root/tools/backend/overlay/guard-crypto.py" "$out/source"
-python3 "$root/tools/backend/overlay/read-source.py" "$out/source"
-python3 "$root/tools/backend/overlay/compose-source.py" "$out/source"
-python3 "$root/tools/backend/overlay/session-source.py" "$out/source"
-python3 "$root/tools/backend/overlay/draft_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/recipient_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/sender_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/patch_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/attachment_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/contacts_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/external_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/push_source.py" "$out/source"
-python3 "$root/tools/backend/overlay/settings_source.py" "$out/source"
+"$root/tools/backend/export-source.sh"
+rm -rf "$out/artifacts"
+mkdir -p "$out/artifacts"
 if [[ ! -f "$out/ndk.zip" ]]; then
   curl -fL --retry 3 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o "$out/ndk.zip"
 fi
@@ -68,7 +48,7 @@ mkdir -p "$out/artifacts/notices"
 cp LICENSE.txt "$out/artifacts/notices/TUTA-LICENSE.txt"
 printf '%s\n' "$ref" > "$out/artifacts/UPSTREAM_COMMIT"
 (cd "$out" && sha256sum ndk.zip source/Cargo.lock source/tuta-sdk/rust/sdk/uniffi.toml) > "$out/artifacts/INPUTS-SHA256"
-(cd "$root" && { find tools/backend/overlay -maxdepth 1 -type f -print0; printf '%s\0' tools/backend/build-sdk.sh; } | sort -z | xargs -0 sha256sum) > "$out/artifacts/OVERLAY-SHA256"
+(cd "$root" && { find tools/backend/overlay -maxdepth 1 -type f -print0; printf '%s\0' tools/backend/build-sdk.sh tools/backend/export-source.sh; } | sort -z | xargs -0 sha256sum) > "$out/artifacts/OVERLAY-SHA256"
 rustc --version > "$out/artifacts/TOOLCHAIN"
 clang --version >> "$out/artifacts/TOOLCHAIN"
 (cd "$out/artifacts" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)

@@ -55,4 +55,4 @@ The tag must be `v<versionName>`. The About screen links the release of that tag
 
 ## Build time
 
-The native SDK build takes the longest. GitHub caches the NDK and the Rust build, so later runs are faster.
+The native SDK build takes the longest. GitHub caches the NDK and the Rust build, so later runs are faster. CI also reuses the finished SDK output, but a release always builds it from source. See [CI cache](backend/NATIVE-BUILD.md#ci-cache).

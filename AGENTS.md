@@ -20,7 +20,7 @@ From the repo root:
 ./gradlew :app:assembleDebug --console=plain
 ```
 
-CI also runs the Rust overlay tests (`tools/backend/test-read-overlay.sh`) after the native SDK build.
+CI also runs the Rust overlay tests (`tools/backend/test-read-overlay.sh`) after the native SDK setup. CI reuses the cached native SDK output when no build input changed. Releases always build it from source. See [CI cache](docs/backend/NATIVE-BUILD.md#ci-cache).
 
 The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module>/build/reports/`.
 
