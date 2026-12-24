@@ -1,6 +1,11 @@
 name: Set up Velin build
 description: JDK, Android SDK, Rust, the pinned Tuta release and the native Tuta SDK.
 
+inputs:
+  reuse-native-sdk:
+    description: Set to "true" to reuse the native SDK output of an earlier run with the same inputs. Otherwise the SDK is built from source.
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -21,17 +26,10 @@ runs:
         "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
         echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-    - name: Install native toolchain
-      shell: bash
-      run: |
-        sudo apt-get update -q
-        sudo apt-get install -y -q clang lld llvm-18 unzip
-
     - name: Set up Rust
       uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-11
       with:
         toolchain: "1.97.1"
-        targets: aarch64-linux-android,x86_64-linux-android
 
     - name: Read upstream pin
       id: pin
@@ -40,7 +38,7 @@ runs:
         echo "tag=$(python3 -c 'import json; print(json.load(open("tools/backend/upstream.json"))["tag"])')" >> "$GITHUB_OUTPUT"
         echo "ndk=$(python3 -c 'import json; print(json.load(open("tools/backend/upstream.json"))["ndkSha256"])')" >> "$GITHUB_OUTPUT"
 
-    # Only the pinned release tag is fetched; build-sdk.sh verifies it against the pinned commit.
+    # Only the pinned release tag is fetched; export-source.sh verifies it against the pinned commit.
     - name: Fetch pinned Tuta release
       shell: bash
       env:
@@ -50,7 +48,29 @@ runs:
         git -C "$RUNNER_TEMP/tutanota" remote add origin https://github.com/tutao/tutanota.git
         git -C "$RUNNER_TEMP/tutanota" fetch -q --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
 
+    - name: Read native toolchain versions
+      id: toolchain
+      if: inputs.reuse-native-sdk == 'true'
+      shell: bash
+      run: echo "hash=$(dpkg-query -W clang-18 lld-18 llvm-18 gcc-13 | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache native SDK output
+      id: native-sdk
+      if: inputs.reuse-native-sdk == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: core/sdk/build/native/artifacts
+        key: native-sdk-${{ runner.os }}-${{ runner.arch }}-rust-1.97.1-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('tools/backend/**') }}
+
+    - name: Install native toolchain
+      if: steps.native-sdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q clang lld llvm-18 unzip
+
     - name: Cache NDK archive
+      if: steps.native-sdk.outputs.cache-hit != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: core/sdk/build/native/ndk.zip
@@ -63,10 +83,18 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           core/sdk/build/native/target
-        key: rust-1.97.1-${{ hashFiles('tools/backend/upstream.json', 'tools/backend/overlay/**', 'tools/backend/build-sdk.sh') }}
+        key: rust-1.97.1-${{ hashFiles('tools/backend/upstream.json', 'tools/backend/overlay/**', 'tools/backend/build-sdk.sh', 'tools/backend/export-source.sh') }}
         restore-keys: rust-1.97.1-
 
+    - name: Export pinned Tuta source
+      if: steps.native-sdk.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        TUTA_REFERENCE: ${{ runner.temp }}/tutanota
+      run: tools/backend/export-source.sh
+
     - name: Build native Tuta SDK
+      if: steps.native-sdk.outputs.cache-hit != 'true'
       shell: bash
       env:
         TUTA_REFERENCE: ${{ runner.temp }}/tutanota
