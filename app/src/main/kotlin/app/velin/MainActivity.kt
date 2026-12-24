@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = application as VelinApplication
+        setAppNightMode(this, graph.appearance.appearance.value.theme)
         graph.push.start()
         if (savedInstanceState == null) graph.push.open(intent)
         setContent {
@@ -41,8 +42,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true
             }
-            // On Android 12+ the system applies the choice to the activity theme too, so the window background and
-            // the WebView's dark mode for mail bodies match it.
+            // On Android 12+ the system applies the choice to the activity theme too, so the window background
+            // matches it.
             LaunchedEffect(appearance.theme) { setAppNightMode(this@MainActivity, appearance.theme) }
             // The system bar icons follow the app theme, which can differ from the system theme.
             DisposableEffect(dark) {
