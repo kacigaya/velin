@@ -3,6 +3,7 @@ package app.velin.feature.mail.reader
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -49,7 +50,8 @@ fun MailBody(
     AndroidView(
         modifier = modifier.fillMaxWidth(),
         factory = { context ->
-            WebView(context).apply {
+            val theme = if (dark) android.R.style.Theme_Material else android.R.style.Theme_Material_Light
+            WebView(ContextThemeWrapper(context, theme)).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 setBackgroundColor(AndroidColor.TRANSPARENT)
                 isVerticalScrollBarEnabled = false

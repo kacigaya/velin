@@ -50,6 +50,8 @@ A WebView renders sanitized mail HTML. Native text views cannot lay out sender H
 3. Request interception blocks the same loads a second time.
 4. Links never open in place. They go to a callback.
 
+kit marks the activity theme as not light, so Android does not darken the Light theme. The WebView reads its color scheme from its context theme, so `MailBody` gives it a light or dark theme that matches the app colors.
+
 HTML sanitizing belongs to the data layer. Upstream uses DOMPurify in TypeScript. Velin needs an equivalent Kotlin sanitizer with tests against upstream cases.
 
 ## Security rules
