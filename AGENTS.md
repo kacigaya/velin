@@ -8,7 +8,7 @@ Velin is a native Android mail client for Tuta accounts.
 - CI uses the Gradle 9.9.2 wrapper and Android SDK platform 37.2 (`compileSdk` 37, minor API level 2). CI installs `platforms;android-37.2` and `build-tools;36.0.0` in `.github/actions/setup-build/action.yml`.
 - The native Tuta SDK needs Rust, clang, lld, and the pinned NDK. See [Native SDK build](docs/backend/NATIVE-BUILD.md).
 - On the arm64 development host, the Android SDK is in `~/android-sdk`.
-- `kit/` is a Git submodule (https://github.com/kacigaya/kit), included with `includeBuild` in `settings.gradle.kts`. Clone with `git clone --recursive https://github.com/kacigaya/velin.git`, or run `git submodule update --init` in an existing clone. kit builds with its own `local.properties`: copy the root one into `kit/`, or set `ANDROID_HOME`. kit must use the same AGP version as the app. To update kit, run `git submodule update --remote kit` and commit the new submodule commit.
+- kit (https://github.com/kacigaya/kit), the shared Compose UI library, comes from Maven Central as `io.github.kacigaya:kit-theme`, `kit-ui` and `kit-update` (`kit` in `gradle/libs.versions.toml`). Dependabot updates it. Its README has the API and rules.
 - The website needs Node.js 24 or later, and npm with `site/package-lock.json`.
 
 ## Commands
@@ -27,7 +27,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 ## Layout
 
 - `app/`: activity, navigation, and adaptive shell. `VelinApplication` implements `AppGraph` by hand.
-- `core/designsystem/`: the Velin brand (`VelinBrand`), icons, and shared components. It exposes `app.kit:theme` to the feature modules.
+- `core/designsystem/`: the Velin brand (`VelinBrand`), icons, and shared components. It exposes `kit-theme` to the feature modules.
 - `core/domain/`: domain models and repository interfaces. Pure Kotlin.
 - `core/data/`: repository implementations, offline store, and credential store.
 - `core/network/`: HTTP transport and the event bus.
@@ -36,7 +36,7 @@ The debug APK is in `app/build/outputs/apk/debug/`. Lint reports are in `<module
 - `core/html/`: HTML mail sanitizer (jsoup).
 - `feature/auth/`, `feature/mail/`: sign-in, and the mailbox, reader, and composer.
 - `site/`: download website. `tools/`: repo scripts and the native SDK build. `docs/`: long-form documents.
-- `kit/`: shared Compose UI submodule. `:core:designsystem` exposes `app.kit:theme`. `:app` and `:feature:mail` use `app.kit:ui`: status views, settings rows, About and license screens, links, and list dates.
+- kit: `:core:designsystem` exposes `kit-theme`. `:app` and `:feature:mail` use `kit-ui`: status views, settings rows, About and license screens, links, and list dates.
 - `assets/`: logo, demo video, and README art. `licenses/`: third-party license texts.
 
 ## Architecture
@@ -50,7 +50,7 @@ See [architecture](docs/architecture.md). Dependency direction: `feature → dom
 The app font is Allo. kit bundles it in `:theme` under the SIL Open Font License 1.1. `KitTheme` sets it for the whole Material type scale, with the roundness axis (`ROND`) at 50, the `KitBrand` default. The app theme is `KitTheme(VelinBrand)`. `VelinBrand.kt` in `core/designsystem` comes from kit's generator. Regenerate it instead of editing it:
 
 ```sh
-uv run kit/tools/gen_color_schemes.py "#3D5A98" core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/VelinBrand.kt
+uv run https://raw.githubusercontent.com/kacigaya/kit/v0.1.0/tools/gen_color_schemes.py "#3D5A98" core/designsystem/src/main/kotlin/app/velin/core/designsystem/theme/VelinBrand.kt
 ```
 
 The website uses `site/app/fonts/google-sans-flex.woff2`, under the SIL Open Font License 1.1. Keep `licenses/GoogleSansFlex-OFL.txt` with it.
