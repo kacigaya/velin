@@ -19,10 +19,11 @@ A text that does not fit its box stops the script. Shorten the text or change th
 """
 import re
 from pathlib import Path
+from urllib.request import urlopen
 
 import uharfbuzz as hb
 
-FONT = Path("kit/theme/src/main/res/font/allo_variable.ttf")
+FONT = "https://raw.githubusercontent.com/kacigaya/kit/v0.1.0/theme/src/main/res/font/allo_variable.ttf"
 DRAWABLES = [Path("core/designsystem/src/main/res/drawable"), Path("app/src/main/res/drawable")]
 OUT = Path("assets/readme")
 
@@ -74,7 +75,7 @@ FEATURES = [
     ("devices", "Any screen", "Phones, tablets, and foldables, with Material You colors from Android 12."),
 ]
 
-_blob = hb.Blob.from_file_path(str(FONT))
+_blob = hb.Blob(urlopen(FONT, timeout=60).read())
 _face = hb.Face(_blob)
 _fonts: dict[tuple[int, int], hb.Font] = {}
 _glyphs: dict[tuple[int, float, int], str] = {}

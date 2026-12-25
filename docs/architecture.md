@@ -36,7 +36,7 @@ UI work and backend work have separate owners. UI covers screens, layouts, theme
 ## UI layer
 
 - **Screens are stateless.** Each screen takes a `UiState` and one `onEvent` callback. ViewModels map domain models to UI models (`feature/mail/model`). Screens never see Tuta entity types.
-- **Theme.** `KitTheme` from kit with `VelinBrand`: `MaterialExpressiveTheme` with `MotionScheme.expressive()` and the Allo typeface. Dynamic color on Android 12 and later. Fallback schemes come from `kit/tools/gen_color_schemes.py` for standard, medium, and high contrast. Android 14 and later select them from the system contrast setting.
+- **Theme.** `KitTheme` from kit with `VelinBrand`: `MaterialExpressiveTheme` with `MotionScheme.expressive()` and the Allo typeface. Dynamic color on Android 12 and later. Fallback schemes come from kit's `tools/gen_color_schemes.py` for standard, medium, and high contrast. Android 14 and later select them from the system contrast setting.
 - **Adaptive layout.** Below 840dp, folders open in a modal drawer. At 840dp and wider, the folder pane stays visible. Mail list and conversation use Navigation 3 list-detail scenes.
 - **Icons.** Material Symbols Rounded as vector drawables (Apache 2.0). Velin does not use the frozen `material-icons-extended` library.
 - **Accessibility.** Swipe actions also exist as accessibility actions. Rows merge semantics into one description. Status changes use live regions.
