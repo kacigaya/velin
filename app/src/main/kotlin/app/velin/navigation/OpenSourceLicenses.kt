@@ -56,7 +56,7 @@ private val rustCratesMit = listOf(
 )
 
 internal val Components = listOf(
-    Component("kit", "0.1.0", License.Gpl3),
+    Component("kit", "0.2.0", License.Gpl3),
     Component("Tuta SDK", "366.261105.0 · libtutasdk.so", License.Gpl3),
     Component("Tuta Android app push code", "366.261105.0 · ported to Kotlin", License.Gpl3),
     Component("Jetpack Compose and Material 3", "BOM 2026.12.00", License.Apache2),
