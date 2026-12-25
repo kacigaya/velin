@@ -18,7 +18,7 @@ jna = "5.19.1"
 androidxAnnotation = "1.11.0"
 robolectric = "4.19-beta-1"
 roborazzi = "1.82.0"
-kit = "0.1.0"
+kit = "0.2.0"
 
 [libraries]
 kit-theme = { module = "io.github.kacigaya:kit-theme", version.ref = "kit" }
