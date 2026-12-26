@@ -26,35 +26,32 @@
 <details>
 <summary><b>All features</b></summary>
 
-- Sign in with your Tuta address and password. Codes from an authenticator app work for accounts with two-factor authentication.
-- Velin stays signed in. It keeps the session keys in the Android Keystore, encrypted with AES-GCM.
+- Sign in with your Tuta address and password, plus an authenticator app code if your account uses one. Velin stays signed in.
 - Folders, labels, and unread counters. Mail stays in date order, and unread mail stands out.
-- Read mail: decrypted bodies, inline images, and the attachment list. Save an attachment to the device.
-- Remote images and tracking pixels stay blocked until you allow them for that mail.
+- Read mail with inline images, and save attachments to the device.
 - Mark mail as read or unread. Archive, move, delete, and label it. Undo a move. Empty the trash.
-- Report spam and phishing mail. Velin asks before it sends each report.
+- Report spam and phishing mail.
 - Reply, reply all, and forward. The original mail then shows as answered.
-- Write drafts. Velin saves a draft again after each change.
+- Write drafts, saved after each change.
 - Send confidential mail to other Tuta users. Check a recipient key by hand, and reject a key fingerprint.
 - Attach files to a mail, and forward a mail with its original files.
-- Saved mail stays on the device, encrypted with an Android Keystore key. Velin brings it up to date after a reconnect.
+- Read saved mail offline. Velin updates it after a reconnect.
 - Light and dark themes, with Material You colors on Android 12 and later.
 - Layouts for phones, tablets, and foldables. Large screens show the mailbox and the mail side by side.
 
 </details>
 
-Velin is alpha software. Sending to addresses outside Tuta, notifications, search, mail settings and multiple accounts are new and not yet checked against a live account. See the [roadmap](ROADMAP.md) for what works now and what comes next.
+Velin is alpha software. Sending to addresses outside Tuta, notifications, search, mail settings and multiple accounts are new and not yet checked against a live account. See the [roadmap](ROADMAP.md).
 
 > [!NOTE]
-> Velin is an independent open-source project. It is not affiliated with, endorsed by, or connected to Tuta GmbH.
+> Velin is an independent open-source project. It is not affiliated with, endorsed by, or supported by Tuta GmbH.
 
 <h2 id="install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-install.svg"><img src="assets/readme/light/h-install.svg" alt="Install"></picture></h2>
 
-Download the APK from the [newest release](https://github.com/kacigaya/velin/releases). The file is named `velin-<tag>.apk`. It has native code for arm64 phones and tablets, and for x86_64 emulators, and it needs Android 8.0 or later.
+Download the APK from the [newest release](https://github.com/kacigaya/velin/releases). `velin-<tag>.apk` needs Android 8.0 or later, on a 64-bit ARM device or an x86_64 emulator. There is no 32-bit build.
 
 1. Open the file. Allow installs from your browser or file manager if Android asks.
-2. Open Velin, and sign in with your Tuta address and password.
-3. Enter the code from your authenticator app if your account uses two-factor authentication.
+2. Open Velin, and sign in with your Tuta account.
 
 To check a download, compare it with `SHA256SUMS` of the release, or run `apksigner verify --print-certs` on the APK and compare the certificate.
 
@@ -114,10 +111,10 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 Velin sends requests to your Tuta account server, and to GitHub for the update check, which you can turn off. It has no analytics, no crash reporting, and no third-party pings. Android backup and device transfer are off for the app data.
 
-- Your mail, folders, labels, drafts, and settings stay on your device and on your Tuta account server. Nothing goes anywhere else.
+- Your mail, folders, labels, drafts, and settings stay on your device and on your Tuta account server.
 - Saved mail sits in an encrypted store. The key is in the Android Keystore and does not leave the device.
 - Remote images and tracking pixels stay blocked until you allow them for one mail.
-- Velin keeps no copy of your password. It stores the session credentials it gets back, encrypted with a Keystore key.
+- Velin does not store your password. It stores the session credentials, encrypted with a Keystore key.
 - Spam and phishing reports go out only after you confirm them, and Velin says what each report sends.
 
 | Service | Use | Data sent |
@@ -127,14 +124,10 @@ Velin sends requests to your Tuta account server, and to GitHub for the update c
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 
-- **Is Velin free?** Yes. Open source under GNU GPL v3.0, with no ads, no analytics, and no account of its own.
-- **Is it a Tuta product?** No. Velin is an independent client. Tuta GmbH does not endorse it or support it.
-- **Do I need a Tuta account?** Yes. Velin signs in to your Tuta account and uses the same encryption.
-- **Does it need Google Play services?** No. Dynamic color and the Keystore come from Android itself.
+- **Is Velin free?** Yes. It has no ads, but you need a Tuta account.
+- **Does it need Google Play services?** No.
 - **Can I send to addresses outside Tuta?** Yes, since 0.10.0-alpha.1, with or without a password. It is not yet checked against a live account.
 - **Are there new-mail notifications?** Yes, since 0.10.0-alpha.1, without Google Play services. When Android stops Velin in the background, new mail can take about 15 minutes to notify.
-- **Which devices does the APK run on?** 64-bit ARM phones and tablets, and x86_64 emulators. There is no 32-bit build.
-- **How do I verify a download?** Compare the APK with `SHA256SUMS` of the release, or run `apksigner verify --print-certs`.
 - **Where do I report a bug?** Open an issue on [GitHub](https://github.com/kacigaya/velin/issues). Do not paste real mail content or account details.
 
 <h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>
